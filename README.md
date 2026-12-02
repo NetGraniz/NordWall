@@ -1,6 +1,3 @@
-<p align="center">
-  <img src="Nordwall/assets/nordwall.png" alt="Nordwall logo" width="120">
-</p>
 
 <h1 align="center">Nordwall</h1>
 
