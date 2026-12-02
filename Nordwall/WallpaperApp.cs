@@ -4,34 +4,31 @@ namespace Nordwall;
 
 internal sealed class WallpaperApp : ApplicationContext
 {
+    private const string NoWallpaperLabel = "(No wallpaper)";
+
     private readonly string _directory;
     private readonly SettingsStore _settings;
     private readonly WallpaperController _controller;
     private readonly ContextMenuStrip _menu;
     private readonly NotifyIcon _tray;
     private readonly Icon _appIcon;
-
-    private SettingsForm? _settingsForm;
     private bool _isExiting;
 
     public WallpaperApp()
     {
         _directory = WallpaperCatalog.LocateDirectory();
         _settings = new SettingsStore();
-
         _menu = new ContextMenuStrip();
         _menu.Opening += (_, _) => RebuildMenu();
 
         _appIcon = LoadAppIcon();
-
         _tray = new NotifyIcon
         {
             Icon = _appIcon,
-            Text = "Nordwall - animated wallpapers",
+            Text = "Nordwall - starting",
             ContextMenuStrip = _menu,
             Visible = true
         };
-        _tray.DoubleClick += (_, _) => OpenSettings();
 
         _controller = new WallpaperController(_directory, BundledContent.AssetsDirectory,
             _settings, ShowError);
@@ -50,6 +47,7 @@ internal sealed class WallpaperApp : ApplicationContext
         {
             BundledContent.Prepare(_directory);
             await _controller.StartAsync();
+            UpdateTrayText();
         }
         catch (Exception ex)
         {
@@ -64,9 +62,11 @@ internal sealed class WallpaperApp : ApplicationContext
     {
         if (!_controller.IsReady)
             return;
+
         try
         {
             await _controller.ToggleManualPauseAsync();
+            UpdateTrayText();
         }
         catch (Exception ex)
         {
@@ -76,12 +76,7 @@ internal sealed class WallpaperApp : ApplicationContext
 
     private void RebuildMenu()
     {
-        while (_menu.Items.Count != 0)
-        {
-            ToolStripItem item = _menu.Items[0];
-            _menu.Items.RemoveAt(0);
-            item.Dispose();
-        }
+        ClearMenu();
 
         var pause = new ToolStripMenuItem(_controller.IsManuallyPaused ? "Resume" : "Pause")
         {
@@ -89,39 +84,141 @@ internal sealed class WallpaperApp : ApplicationContext
         };
         pause.Click += (_, _) => TogglePause();
         _menu.Items.Add(pause);
+        _menu.Items.Add(new ToolStripSeparator());
+
+        AddModeMenu();
+        AddWallpaperMenus();
+        _menu.Items.Add(new ToolStripSeparator());
+
+        var autoPause = new ToolStripMenuItem("Pause for fullscreen applications")
+        {
+            Checked = _settings.Current.AutoPauseFullscreen
+        };
+        autoPause.Click += (_, _) => UpdatePreferences(
+            preferences => preferences.AutoPauseFullscreen = !preferences.AutoPauseFullscreen);
+        _menu.Items.Add(autoPause);
+
+        bool startsWithWindows = StartupManager.IsEnabled();
+        var startup = new ToolStripMenuItem("Launch at sign-in")
+        {
+            Checked = startsWithWindows
+        };
+        startup.Click += (_, _) => ChangeStartup(!startsWithWindows);
+        _menu.Items.Add(startup);
 
         var folder = new ToolStripMenuItem("Open wallpapers folder");
         folder.Click += (_, _) => OpenWallpapersDirectory();
         _menu.Items.Add(folder);
+        _menu.Items.Add(new ToolStripSeparator());
 
-        var settings = new ToolStripMenuItem("Settings...");
-        settings.Click += (_, _) => OpenSettings();
-        _menu.Items.Add(settings);
+        var exit = new ToolStripMenuItem("Exit Nordwall");
+        exit.Click += (_, _) => ExitApp();
+        _menu.Items.Add(exit);
     }
 
-    private void OpenSettings()
+    private void AddModeMenu()
     {
-        if (_isExiting)
-            return;
-
-        if (_settingsForm is { IsDisposed: false })
+        var mode = new ToolStripMenuItem("Wallpaper mode");
+        var separate = new ToolStripMenuItem("Separate wallpapers")
         {
-            _settingsForm.BringToFront();
-            _settingsForm.Activate();
+            Checked = _settings.Current.Mode == WallpaperMode.Separate
+        };
+        separate.Click += (_, _) => UpdatePreferences(
+            preferences => preferences.Mode = WallpaperMode.Separate);
+
+        var span = new ToolStripMenuItem("Span across displays")
+        {
+            Checked = _settings.Current.Mode == WallpaperMode.Span
+        };
+        span.Click += (_, _) => UpdatePreferences(
+            preferences => preferences.Mode = WallpaperMode.Span);
+        mode.DropDownItems.Add(separate);
+        mode.DropDownItems.Add(span);
+        _menu.Items.Add(mode);
+    }
+
+    private void AddWallpaperMenus()
+    {
+        IReadOnlyList<WallpaperFile> wallpapers;
+        try
+        {
+            wallpapers = WallpaperCatalog.GetAll(_directory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _menu.Items.Add(new ToolStripMenuItem("Wallpapers unavailable") { Enabled = false });
+            ShowError("Cannot list wallpapers: " + ex.Message);
             return;
         }
 
-        _settingsForm = new SettingsForm(_settings.Current, Screen.AllScreens,
-            _directory, _appIcon, ApplySettings, ExitApp);
-        _settingsForm.FormClosed += (_, _) => _settingsForm = null;
-        _settingsForm.Show();
+        if (_settings.Current.Mode == WallpaperMode.Span)
+        {
+            var span = new ToolStripMenuItem("Wallpaper across all displays");
+            string? selected = _settings.Current.SpanWallpaper ?? _settings.Current.LastWallpaper;
+            PopulateWallpaperChoices(span, wallpapers, selected,
+                choice => UpdatePreferences(preferences => preferences.SpanWallpaper = choice));
+            _menu.Items.Add(span);
+            return;
+        }
+
+        foreach (Screen screen in Screen.AllScreens
+                     .OrderByDescending(screen => screen.Primary)
+                     .ThenBy(screen => screen.DeviceName, StringComparer.OrdinalIgnoreCase))
+        {
+            string deviceName = screen.DeviceName;
+            var display = new ToolStripMenuItem(DescribeDisplay(screen));
+            string? selected = _settings.Current.PerMonitorWallpapers.TryGetValue(
+                deviceName, out string? choice) ? choice : _settings.Current.LastWallpaper;
+            PopulateWallpaperChoices(display, wallpapers, selected,
+                wallpaper => UpdatePreferences(preferences =>
+                    preferences.PerMonitorWallpapers[deviceName] = wallpaper));
+            _menu.Items.Add(display);
+        }
     }
 
-    private async void ApplySettings(DisplayPreferences preferences)
+    private static void PopulateWallpaperChoices(ToolStripMenuItem parent,
+        IReadOnlyList<WallpaperFile> wallpapers, string? selected, Action<string> choose)
     {
+        bool selectedExists = !string.IsNullOrEmpty(selected)
+            && wallpapers.Any(file => file.Name.Equals(selected, StringComparison.OrdinalIgnoreCase));
+        var none = new ToolStripMenuItem(NoWallpaperLabel)
+        {
+            Checked = !selectedExists
+        };
+        none.Click += (_, _) => choose(string.Empty);
+        parent.DropDownItems.Add(none);
+
+        if (wallpapers.Count == 0)
+        {
+            parent.DropDownItems.Add(new ToolStripSeparator());
+            parent.DropDownItems.Add(new ToolStripMenuItem("No wallpaper files found")
+            {
+                Enabled = false
+            });
+            return;
+        }
+
+        parent.DropDownItems.Add(new ToolStripSeparator());
+        foreach (WallpaperFile wallpaper in wallpapers)
+        {
+            string wallpaperName = wallpaper.Name;
+            var item = new ToolStripMenuItem(wallpaperName)
+            {
+                Checked = selectedExists && wallpaperName.Equals(
+                    selected, StringComparison.OrdinalIgnoreCase)
+            };
+            item.Click += (_, _) => choose(wallpaperName);
+            parent.DropDownItems.Add(item);
+        }
+    }
+
+    private async void UpdatePreferences(Action<DisplayPreferences> update)
+    {
+        DisplayPreferences next = _settings.Current.Clone();
+        update(next);
         try
         {
-            await _controller.ApplySettingsAsync(preferences);
+            await _controller.ApplySettingsAsync(next);
         }
         catch (Exception ex)
         {
@@ -129,15 +226,58 @@ internal sealed class WallpaperApp : ApplicationContext
         }
     }
 
+    private void ChangeStartup(bool enabled)
+    {
+        try
+        {
+            StartupManager.SetEnabled(enabled);
+        }
+        catch (Exception ex)
+        {
+            ShowError("Cannot change startup settings: " + ex.Message);
+        }
+    }
+
+    private static string DescribeDisplay(Screen screen)
+    {
+        string name = screen.DeviceName.Replace(@"\\.\", string.Empty,
+            StringComparison.OrdinalIgnoreCase);
+        string primary = screen.Primary ? " (Primary)" : string.Empty;
+        return $"{name} — {screen.Bounds.Width}×{screen.Bounds.Height}{primary}";
+    }
+
+    private void ClearMenu()
+    {
+        while (_menu.Items.Count != 0)
+        {
+            ToolStripItem item = _menu.Items[0];
+            _menu.Items.RemoveAt(0);
+            item.Dispose();
+        }
+    }
+
     private void OpenWallpapersDirectory()
     {
-        Process.Start(new ProcessStartInfo(_directory) { UseShellExecute = true });
+        try
+        {
+            Process.Start(new ProcessStartInfo(_directory) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException
+                                   or System.ComponentModel.Win32Exception)
+        {
+            ShowError("Cannot open the wallpapers folder: " + ex.Message);
+        }
+    }
+
+    private void UpdateTrayText()
+    {
+        _tray.Text = _controller.IsManuallyPaused
+            ? "Nordwall - paused"
+            : "Nordwall - animated wallpapers";
     }
 
     private static Icon LoadAppIcon()
     {
-        // The executable has an embedded application icon. Prefer that for the
-        // tray so it still works even if the separate ICO file is missing.
         try
         {
             Icon? embedded = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -147,11 +287,8 @@ internal sealed class WallpaperApp : ApplicationContext
         catch (Exception ex) when (ex is ArgumentException or IOException
                                    or System.ComponentModel.Win32Exception)
         {
-            // Fall back to the icon copied into the assets directory.
         }
 
-        // The icon is also a managed embedded resource, so even the fallback
-        // works when the published application consists of just one EXE.
         try
         {
             using Stream? iconData = typeof(WallpaperApp).Assembly.GetManifestResourceStream(
@@ -161,7 +298,6 @@ internal sealed class WallpaperApp : ApplicationContext
         }
         catch (Exception ex) when (ex is ArgumentException or IOException)
         {
-            // Fall back to a system icon if the resource cannot be decoded.
         }
 
         return (Icon)SystemIcons.Application.Clone();
@@ -175,10 +311,11 @@ internal sealed class WallpaperApp : ApplicationContext
 
     private void ExitApp()
     {
-        if (_isExiting) return;
+        if (_isExiting)
+            return;
+
         _isExiting = true;
         Application.Idle -= HandleFirstIdle;
-        _settingsForm?.Close();
         _controller.Dispose();
         _tray.Visible = false;
         _tray.Dispose();

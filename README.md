@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/NetGraniz/NordWall/releases/latest"><strong>Download Nordwall</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/NetGraniz/NordWall/releases/tag/v0.4.1">v0.4.1 Release</a>
+  <a href="https://github.com/NetGraniz/NordWall/releases/tag/v0.5.0">v0.5.0 Release</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/NetGraniz/NordWall/issues">Issues &amp; feedback</a>
 </p>
@@ -32,7 +32,7 @@ Nordwall is a small, open-source animated wallpaper engine for **Windows 11**. I
 
 **Smart playback.** Automatically suspend covered wallpapers when a fullscreen or maximized app opens, or pause everything manually from the system tray.
 
-**Easy to use.** Manage wallpapers and optional Windows autostart from one Settings window. The published single-file EXE includes its own .NET runtime and internal assets.
+**Tray-only controls.** Choose wallpapers, switch display modes, pause playback, configure fullscreen pausing and manage Windows autostart directly from the native tray menu. There is no separate settings window and every choice is applied immediately.
 
 ### Multi-monitor modes
 
@@ -41,11 +41,9 @@ Nordwall is a small, open-source animated wallpaper engine for **Windows 11**. I
 | **Separate wallpapers** | Select a wallpaper for each screen. Every screen has its own renderer. | Pauses only the screen covered by a fullscreen or maximized app. |
 | **Span across displays** | One continuous wallpaper covers the entire Windows virtual desktop. A single renderer keeps it synchronized. | Pauses the entire wallpaper when a fullscreen or maximized app appears on any screen. |
 
-The **Settings** window contains a visual map of connected monitors. Click a display to assign its wallpaper. Nordwall reads monitor positions and resolutions from Windows, including screens placed to the left of or above the primary display.
+In **Separate wallpapers** mode, the tray menu shows every display reported by Windows. Open a display submenu to assign its wallpaper. In **Span across displays** mode, one submenu selects the animation used across the complete Windows virtual desktop. Display positions and resolutions remain managed by Windows and are detected automatically.
 
-To rearrange monitors, use **Arrange displays…** in Nordwall Settings. This opens Windows Display Settings; changes are picked up automatically. The miniature display map is a selector, not a drag-and-drop layout editor.
-
-You can disable automatic fullscreen pausing in Settings. Manual **Pause / Resume** in the tray affects all displays.
+The tray also controls automatic fullscreen pausing. Manual **Pause / Resume** affects all displays.
 
 ## Download and installation
 
@@ -55,15 +53,25 @@ Nordwall uses **Microsoft Edge WebView2 Runtime** to display HTML and video. It 
 
 At first launch, Nordwall creates an empty **`Documents\Wallpapers`** folder, respecting your Windows Documents location (including redirected folders). It never silently installs, restores or replaces your wallpaper files.
 
-Download the optional **`Wallpapers.2.0.rar`** pack from the [v0.4.0 release](https://github.com/NetGraniz/NordWall/releases/tag/v0.4.0), or add your own `.html`, `.htm`, `.mp4` and `.webm` files directly to `Documents\Wallpapers`. Then right-click the Nordwall tray icon, open **Settings**, select a monitor or Span mode, and choose the wallpaper you want. Reopen Settings after adding files to refresh the list.
+Download the optional **`Wallpapers.2.0.rar`** pack from the [v0.4.0 release](https://github.com/NetGraniz/NordWall/releases/tag/v0.4.0), or add your own `.html`, `.htm`, `.mp4` and `.webm` files directly to `Documents\Wallpapers`. Then right-click the Nordwall tray icon, select Separate or Span mode, and choose a wallpaper. The wallpaper list is refreshed whenever the tray menu opens.
 
 The wallpapers are distributed separately from the application. You can add or remove them freely without rebuilding Nordwall.
 
 ## Using Nordwall
 
-Right-click the system tray icon to access **Pause / Resume**, **Open wallpapers folder**, and **Settings**. Double-clicking the tray icon also opens Settings.
+Right-click the system tray icon to access every Nordwall control:
 
-Settings contains the wallpaper picker, display mode, fullscreen auto-pause, and **Launch Nordwall at sign-in** option. Use **Exit Nordwall** in Settings to close the program.
+| Tray menu | Action |
+| --- | --- |
+| Pause / Resume | Pause or resume every wallpaper renderer |
+| Wallpaper mode | Switch between Separate wallpapers and Span across displays |
+| Display / Wallpaper across all displays | Assign a wallpaper or select No wallpaper |
+| Pause for fullscreen applications | Toggle automatic pausing |
+| Launch at sign-in | Toggle per-user Windows autostart |
+| Open wallpapers folder | Open `Documents\Wallpapers` |
+| Exit Nordwall | Close every wallpaper and exit the application |
+
+Selections are saved and applied immediately; there are no Save or Cancel buttons.
 
 Autostart is **off by default**. When enabled, Nordwall adds an entry under the current Windows user's `Run` registry key. If you move `Nordwall.exe` to a different location, update the autostart setting afterwards.
 

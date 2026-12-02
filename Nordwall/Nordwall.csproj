@@ -8,9 +8,9 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>Nordwall</AssemblyName>
     <RootNamespace>Nordwall</RootNamespace>
-    <ApplicationIcon>assets\nordwall.ico</ApplicationIcon>
+    <ApplicationIcon>assets\logo.ico</ApplicationIcon>
     <Product>Nordwall</Product>
-    <Version>0.4.1</Version>
+    <Version>0.5.0</Version>
     <UseAppHost>true</UseAppHost>
   </PropertyGroup>
 
@@ -22,9 +22,7 @@
     <!-- Embed the app's own assets. Sample wallpapers stay source-only, so
          a published EXE never ships or reinstalls user wallpaper content. -->
     <EmbeddedResource Include="assets\video-player.html" LogicalName="Nordwall.Bundled.VideoPlayer" />
-    <EmbeddedResource Include="assets\nordwall.ico" LogicalName="Nordwall.Bundled.Icon" />
-    <EmbeddedResource Include="assets\nordwall.png" LogicalName="Nordwall.Bundled.Png" />
-    <EmbeddedResource Include="assets\nordwall.svg" LogicalName="Nordwall.Bundled.Svg" />
+    <EmbeddedResource Include="assets\logo.ico" LogicalName="Nordwall.Bundled.Icon" />
     <None Update="assets\**\*;wallpapers\**\*"
           CopyToOutputDirectory="Never"
           CopyToPublishDirectory="Never" />
