@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII / Butterfly</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 46%, #35213f, #180f27 54%, #070810 100%); font-family: Consolas, 'Courier New', monospace; }
+    main { text-align: center; }
+    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
+      background: linear-gradient(180deg, #f9d0ef 0%, #c28cdd 54%, #71649e 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
+    h1 { margin: min(2.6vh, 25px) 0 0; color: #f9d0ef; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
+  </style>
+</head>
+<body>
+  <main>
+    <pre id="scene" aria-label="A luminous butterfly opening its wings"></pre>
+    <h1>ASCII / BUTTERFLY</h1>
+  </main>
+  <script>
+    'use strict';
+    const scene = document.getElementById('scene');
+    const cols = 111, rows = 43, frameCount = 96, delay = 100;
+    const {sin,cos,abs,exp,hypot,atan2,floor,min,max,sqrt,PI} = Math;
+    const TAU = PI * 2, glyphs = '  .,:-~=+*#%@';
+    function hash(x,y) { const n=sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
+    function star(x,y,p) { const h=hash(x,y); return h>.986 ? .26+.28*(.5+.5*sin(p*2+h*91)) : h>.978?.17:0; }
+    function sample(x,y,p) {
+      const u=x/(cols-1),v=y/(rows-1);
+
+      const X=(u-.5)*1.42, Y=v-.51;
+      const flap=.68+.30*cos(p), A=abs(X)/flap;
+      const upper=((A-.18)/.205)**2+((Y+.13+.24*A)/.23)**2;
+      const lower=((A-.135)/.15)**2+((Y-.16-.12*A)/.20)**2;
+      let q=star(x,y,p)*.40;
+      if((upper<1||lower<1)&&A>.015){
+        const r=min(upper,lower), a=atan2(Y,A);
+        q=.22+.37*(1-r)+.18*(.5+.5*cos(a*14+A*31));
+        if(r>.83)q=.73;
+        const eye=hypot(A-.22,Y+.20);if(eye<.06)q=.25+.55*cos(eye*28)**2;
+        const eye2=hypot(A-.15,Y-.19);if(eye2<.046)q=.75;
+      }
+      if(abs(X)<.018&&abs(Y)<.22)q=.88;
+      if(Y<-.17&&Y>-.31&&abs(abs(X)-(.015+(-Y-.17)*.52))<.009)q=.62;
+      return q;
+
+    }
+    function render(frame) {
+      const p=frame*TAU/frameCount, lines=[];
+      for(let y=0;y<rows;y++) {
+        let line='';
+        for(let x=0;x<cols;x++) {
+          const value=sample(x,y,p);
+          line+=glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
+        }
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+    // Cache frames once; playback only updates a single text node.
+    const frames=Array.from({length:frameCount},(_,i)=>render(i));
+    let index=0, timer=null;
+    scene.textContent=frames[0];
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncPlayback() {
+      if(timer!==null) { clearInterval(timer); timer=null; }
+      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
+        index=(index+1)%frameCount;
+        scene.textContent=frames[index];
+      },delay);
+    }
+    document.addEventListener('visibilitychange',syncPlayback);
+    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+  </script>
+</body>
+</html>

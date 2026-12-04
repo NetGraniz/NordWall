@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII / Crystal</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 46%, #203c4a, #101e2d 54%, #050812 100%); font-family: Consolas, 'Courier New', monospace; }
+    main { text-align: center; }
+    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
+      background: linear-gradient(180deg, #d4ffff 0%, #7abbdc 54%, #656aa4 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
+    h1 { margin: min(2.6vh, 25px) 0 0; color: #d4ffff; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
+  </style>
+</head>
+<body>
+  <main>
+    <pre id="scene" aria-label="Faceted crystalline forms shimmering in a cavern"></pre>
+    <h1>ASCII / CRYSTAL</h1>
+  </main>
+  <script>
+    'use strict';
+    const scene = document.getElementById('scene');
+    const cols = 111, rows = 43, frameCount = 96, delay = 100;
+    const {sin,cos,abs,exp,hypot,atan2,floor,min,max,sqrt,PI} = Math;
+    const TAU = PI * 2, glyphs = '  .,:-~=+*#%@';
+    function hash(x,y) { const n=sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
+    function star(x,y,p) { const h=hash(x,y); return h>.986 ? .26+.28*(.5+.5*sin(p*2+h*91)) : h>.978?.17:0; }
+    function sample(x,y,p) {
+      const u=x/(cols-1),v=y/(rows-1);
+
+      let q=star(x,y,p)*.52;
+      for(let j=0;j<7;j++){
+        const cx=.23+j*.087, h=.26+.30*hash(j,5), base=.83;
+        const tilt=(j-3)*.09, V=base-v, X=(u-cx)*1.42-tilt*V;
+        const r=.054+.016*hash(j,2), tip=h-.095;
+        if(V<0||V>h)continue;
+        const w=V>tip?r*(h-V)/(h-tip):r;
+        if(abs(X)>w)continue;
+        const facet=X/w;
+        let c=.27+.22*(facet>-.22&&facet<.33)+.19*(facet<-.22)+.13*sin(p+facet*2+j);
+        if(abs(abs(X)-w)<.009||abs(facet+.22)<.13)c=.78;
+        if(abs(V-tip)<.009)c=max(c,.62);
+        c+=.20*exp(-(((V-.20-.12*sin(p+j))/.035)**2));
+        q=max(q,c);
+      }
+      if(v>.83)q=max(q,.12+.13*hash(x,y));
+      return q;
+
+    }
+    function render(frame) {
+      const p=frame*TAU/frameCount, lines=[];
+      for(let y=0;y<rows;y++) {
+        let line='';
+        for(let x=0;x<cols;x++) {
+          const value=sample(x,y,p);
+          line+=glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
+        }
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+    // Cache frames once; playback only updates a single text node.
+    const frames=Array.from({length:frameCount},(_,i)=>render(i));
+    let index=0, timer=null;
+    scene.textContent=frames[0];
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncPlayback() {
+      if(timer!==null) { clearInterval(timer); timer=null; }
+      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
+        index=(index+1)%frameCount;
+        scene.textContent=frames[index];
+      },delay);
+    }
+    document.addEventListener('visibilitychange',syncPlayback);
+    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+  </script>
+</body>
+</html>

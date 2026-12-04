@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII / Eclipse</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 48%, #29203a, #100e20 53%, #05050d 100%); font-family: Consolas, 'Courier New', monospace; }
+    main { text-align: center; }
+    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
+      background: linear-gradient(180deg, #fff1db 0%, #e8b2d5 54%, #8067b3 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
+    h1 { margin: min(2.6vh, 25px) 0 0; color: #fff1db; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
+  </style>
+</head>
+<body>
+  <main>
+    <pre id="scene" aria-label="A solar eclipse with a shimmering corona"></pre>
+    <h1>ASCII / ECLIPSE</h1>
+  </main>
+  <script>
+    'use strict';
+    const scene = document.getElementById('scene');
+    const cols = 111, rows = 43, frameCount = 96, delay = 100;
+    const {sin,cos,abs,exp,hypot,atan2,floor,min,max} = Math;
+    const TAU = Math.PI * 2, glyphs = '  .,:-~=+*#%@';
+    function hash(x,y) { const n = sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
+    function sample(x,y,p) {
+      const u=x/(cols-1), v=y/(rows-1);
+      const xx=(u-.5)*1.46,yy=v-.49,r=hypot(xx,yy),a=atan2(yy,xx);
+      const radius=.247;let val=0;
+      if(r<radius-.009)return 0;
+      const ray=.54+.22*sin(a*9+p)+.14*cos(a*17-p*2)+.10*sin(a*25+p*3);
+      const halo=exp(-max(0,r-radius)*13)*ray;
+      val=max(0,halo*(.85+.15*cos(r*58-a*8+p*2)));
+      if(abs(r-radius)<.018)val=.88+.12*sin(a*7-p);
+      const flare=.5+.5*cos(a-1.1-.14*sin(p));
+      val+=.30*flare**36*exp(-(((r-radius-.04)/.045)**2));
+      if(r>.37&&hash(x,y)>.988)val=max(val,.26+.13*sin(p+hash(x,y)*31));
+      return val;
+    }
+    function render(frame) {
+      const p=frame*TAU/frameCount, lines=[];
+      for(let y=0;y<rows;y++) {
+        let line='';
+        for(let x=0;x<cols;x++) {
+          const value=sample(x,y,p);
+          line+=typeof value==='string'?value:glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
+        }
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+    // Cache frames once; playback only updates a single text node.
+    const frames=Array.from({length:frameCount},(_,i)=>render(i));
+    let index=0;
+    scene.textContent=frames[0];
+    let timer=null;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncPlayback() {
+      if(timer!==null) { clearInterval(timer); timer=null; }
+      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
+        index=(index+1)%frameCount;
+        scene.textContent=frames[index];
+      },delay);
+    }
+    document.addEventListener('visibilitychange',syncPlayback);
+    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+  </script>
+</body>
+</html>

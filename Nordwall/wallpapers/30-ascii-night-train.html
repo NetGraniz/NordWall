@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII / Night Train</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 46%, #24384a, #111a28 54%, #050910 100%); font-family: Consolas, 'Courier New', monospace; }
+    main { text-align: center; }
+    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
+      background: linear-gradient(180deg, #f3e4bf 0%, #9bb8d2 54%, #4e718e 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
+    h1 { margin: min(2.6vh, 25px) 0 0; color: #f3e4bf; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
+  </style>
+</head>
+<body>
+  <main>
+    <pre id="scene" aria-label="A night train crossing a moonlit viaduct"></pre>
+    <h1>ASCII / NIGHT TRAIN</h1>
+  </main>
+  <script>
+    'use strict';
+    const scene = document.getElementById('scene');
+    const cols = 111, rows = 43, frameCount = 96, delay = 100;
+    const {sin,cos,abs,exp,hypot,atan2,floor,min,max,sqrt,PI} = Math;
+    const TAU = PI * 2, glyphs = '  .,:-~=+*#%@';
+    function hash(x,y) { const n=sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
+    function star(x,y,p) { const h=hash(x,y); return h>.986 ? .26+.28*(.5+.5*sin(p*2+h*91)) : h>.978?.17:0; }
+    function sample(x,y,p) {
+      const u=x/(cols-1),v=y/(rows-1);
+
+      const ridge=.53+.075*sin(u*17)+.042*cos(u*38);
+      let q=star(x,y,p)*.72;
+      const moon=hypot((u-.76)*1.42,v-.22);if(moon<.073)q=.63+.14*hash(x,y);
+      if(v>ridge)q=.12+.09*hash(x,y);
+      const deck=.66;
+      if(v>deck&&v<.70)q=.48;
+      if(v>.70&&v<.94){
+        const arc=abs((u*7)%1-.5), z=(v-.70)/.24;
+        if(arc>.37*sqrt(max(0,1-(1-z)**2)))q=.24+.14*hash(x,y);
+      }
+      // The train repeats across the boundary rather than teleporting.
+      const d=((u-p/TAU+1)%1), car=floor(d/.117), c=d%.117;
+      if(car<5&&c<.105&&v>.565&&v<deck){
+        q=.46;
+        if(v>.585&&v<.622&&(c*39)%1<.60)q=.88;
+        if(v>.638&&v<.659&&(abs(c-.023)<.010||abs(c-.082)<.010))q=.24;
+        if(v<.575)q=.69;
+      }
+      if(car===4&&c>.08&&c<.15&&v>.60&&v<.64)q=max(q,.72);
+      return q;
+
+    }
+    function render(frame) {
+      const p=frame*TAU/frameCount, lines=[];
+      for(let y=0;y<rows;y++) {
+        let line='';
+        for(let x=0;x<cols;x++) {
+          const value=sample(x,y,p);
+          line+=glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
+        }
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+    // Cache frames once; playback only updates a single text node.
+    const frames=Array.from({length:frameCount},(_,i)=>render(i));
+    let index=0, timer=null;
+    scene.textContent=frames[0];
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncPlayback() {
+      if(timer!==null) { clearInterval(timer); timer=null; }
+      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
+        index=(index+1)%frameCount;
+        scene.textContent=frames[index];
+      },delay);
+    }
+    document.addEventListener('visibilitychange',syncPlayback);
+    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+  </script>
+</body>
+</html>

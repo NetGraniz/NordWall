@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII / Hourglass</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 48%, #35271f, #1a1517 53%, #08090e 100%); font-family: Consolas, 'Courier New', monospace; }
+    main { text-align: center; }
+    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
+      background: linear-gradient(180deg, #fff0c7 0%, #d6a76c 54%, #8c644c 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
+    h1 { margin: min(2.6vh, 25px) 0 0; color: #fff0c7; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
+  </style>
+</head>
+<body>
+  <main>
+    <pre id="scene" aria-label="An hourglass with endlessly cycling grains of sand"></pre>
+    <h1>ASCII / HOURGLASS</h1>
+  </main>
+  <script>
+    'use strict';
+    const scene = document.getElementById('scene');
+    const cols = 111, rows = 43, frameCount = 96, delay = 100;
+    const {sin,cos,abs,exp,hypot,atan2,floor,min,max} = Math;
+    const TAU = Math.PI * 2, glyphs = '  .,:-~=+*#%@';
+    function hash(x,y) { const n = sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
+    function sample(x,y,p) {
+      const u=x/(cols-1), v=y/(rows-1);
+      const xx=abs((u-.5)*1.46), yy=v-.5, ay=abs(yy);
+      const edge=.035+.27*(ay/.38)**.82;let val=0;
+      if(ay<.38&&abs(xx-edge)<.011)val=.65+.12*cos(v*23);
+      if(ay>.375&&ay<.415&&xx<.33)val=.80-.18*hash(x,y);
+      if(ay<.38&&xx<edge-.014){
+       const fill=.5+.5*cos(p);const h=.07+.23*fill;
+       if(yy<0){const boundary=-.37+h+min(.08,xx*.3);if(yy<boundary&&yy>-.37)val=max(val,.46+.28*hash(x,y));}
+       else{const peak=.37-(.30-h);if(yy>peak+xx*.75&&yy<.37)val=max(val,.49+.28*hash(x,y));}
+       if(yy>-.14&&yy<.26&&xx<.010+.010*max(0,yy)&&hash(x,y+floor((p/TAU)*96)%96)>.36)val=max(val,.75);
+      }
+      if(hash(x,y)>.993&&xx>.35)val=.13;
+      return val;
+    }
+    function render(frame) {
+      const p=frame*TAU/frameCount, lines=[];
+      for(let y=0;y<rows;y++) {
+        let line='';
+        for(let x=0;x<cols;x++) {
+          const value=sample(x,y,p);
+          line+=typeof value==='string'?value:glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
+        }
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+    // Cache frames once; playback only updates a single text node.
+    const frames=Array.from({length:frameCount},(_,i)=>render(i));
+    let index=0;
+    scene.textContent=frames[0];
+    let timer=null;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncPlayback() {
+      if(timer!==null) { clearInterval(timer); timer=null; }
+      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
+        index=(index+1)%frameCount;
+        scene.textContent=frames[index];
+      },delay);
+    }
+    document.addEventListener('visibilitychange',syncPlayback);
+    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+  </script>
+</body>
+</html>

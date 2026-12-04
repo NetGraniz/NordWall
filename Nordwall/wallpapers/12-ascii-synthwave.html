@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII / Synthwave</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 48%, #361336, #140c24 53%, #070812 100%); font-family: Consolas, 'Courier New', monospace; }
+    main { text-align: center; }
+    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
+      background: linear-gradient(180deg, #ffdbba 0%, #f17eaf 54%, #7656d9 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
+    h1 { margin: min(2.6vh, 25px) 0 0; color: #ffdbba; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
+  </style>
+</head>
+<body>
+  <main>
+    <pre id="scene" aria-label="A retro sun above a moving perspective grid"></pre>
+    <h1>ASCII / SYNTHWAVE</h1>
+  </main>
+  <script>
+    'use strict';
+    const scene = document.getElementById('scene');
+    const cols = 111, rows = 43, frameCount = 96, delay = 100;
+    const {sin,cos,abs,exp,hypot,atan2,floor,min,max} = Math;
+    const TAU = Math.PI * 2, glyphs = '  .,:-~=+*#%@';
+    function hash(x,y) { const n = sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
+    function sample(x,y,p) {
+      const u=x/(cols-1), v=y/(rows-1);
+      const horizon=.59;
+      const sx=(u-.5)*1.46, sy=v-.34;
+      const sun=hypot(sx,sy); let val=0;
+      if(sun<.235){ const stripe=sy>.015&&(y%4===0 || (sy>.13 && y%4===1)); val=stripe?.07:.78+.17*cos(sun*11); }
+      if(v<horizon){const n=hash(x,y);if(n>.994&&sun>.24)val=.25+.15*sin(p+n*30);}
+      const ridge=horizon-.055-.055*abs(sin(u*22+.7))-.045*abs(sin(u*39+1.5));
+      if(v>ridge&&v<horizon){val=.20+.12*hash(x,y);if(v-ridge<.013)val=.61;}
+      if(v>=horizon){
+       const d=(v-horizon)/(.41);const q=1/max(.035,d);const z=(q*.85+p/TAU*3)%1;
+       const f=abs(sin((u-.5)*34/max(.09,d)));
+       val=max(f<.12?.43:0,z<.12+.09*d?.53:0)*(.35+.65*d);if(d<.035)val=.66;
+      }
+      return val;
+    }
+    function render(frame) {
+      const p=frame*TAU/frameCount, lines=[];
+      for(let y=0;y<rows;y++) {
+        let line='';
+        for(let x=0;x<cols;x++) {
+          const value=sample(x,y,p);
+          line+=typeof value==='string'?value:glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
+        }
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+    // Cache frames once; playback only updates a single text node.
+    const frames=Array.from({length:frameCount},(_,i)=>render(i));
+    let index=0;
+    scene.textContent=frames[0];
+    let timer=null;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncPlayback() {
+      if(timer!==null) { clearInterval(timer); timer=null; }
+      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
+        index=(index+1)%frameCount;
+        scene.textContent=frames[index];
+      },delay);
+    }
+    document.addEventListener('visibilitychange',syncPlayback);
+    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+  </script>
+</body>
+</html>

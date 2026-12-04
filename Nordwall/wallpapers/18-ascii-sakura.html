@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII / Sakura</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 48%, #361d39, #1b1027 53%, #0b0815 100%); font-family: Consolas, 'Courier New', monospace; }
+    main { text-align: center; }
+    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
+      background: linear-gradient(180deg, #ffe5e9 0%, #e69dbd 54%, #9c648f 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
+    h1 { margin: min(2.6vh, 25px) 0 0; color: #ffe5e9; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
+  </style>
+</head>
+<body>
+  <main>
+    <pre id="scene" aria-label="Cherry blossoms drifting from a flowering branch"></pre>
+    <h1>ASCII / SAKURA</h1>
+  </main>
+  <script>
+    'use strict';
+    const scene = document.getElementById('scene');
+    const cols = 111, rows = 43, frameCount = 96, delay = 100;
+    const {sin,cos,abs,exp,hypot,atan2,floor,min,max} = Math;
+    const TAU = Math.PI * 2, glyphs = '  .,:-~=+*#%@';
+    function hash(x,y) { const n = sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
+    function sample(x,y,p) {
+      const u=x/(cols-1), v=y/(rows-1);
+      let val=0;const moon=hypot((u-.73)*1.46,v-.25);if(moon<.15)val=.16+.07*hash(x,y);
+      const branch=.58-.32*u+.06*sin(u*7);
+      if(u<.76&&abs(v-branch)<.025*(1-u)+.004)val=.40+.16*hash(x,y);
+      for(let j=0;j<9;j++){
+       const anchor=.06+j*.076, len=.10+.05*hash(j,20), end=anchor+len;
+       const base=.58-.32*anchor+.06*sin(anchor*7), k=(u-anchor)/len;
+       const up=j%3!==0?-1:1;
+       const tip=base+up*.15;
+       if(k>=0&&k<=1&&abs(v-(base+(tip-base)*k))<.009*(1.2-k))val=max(val,.49);
+       for(let n=0;n<7;n++){
+        const bx=end+(hash(j,n+1)-.5)*.10,by=tip+(hash(j,n+20)-.5)*.12;
+        const r=hypot((u-bx)*1.46,v-by);
+        if(r<.024)val=max(val,.55+.36*hash(x,y));
+       }
+      }
+      return val;
+    }
+    const background=Array.from({length:rows},(_,y)=>Array.from({length:cols},(_,x)=>glyphs[max(0,min(glyphs.length-1,floor(sample(x,y,0)*glyphs.length)))]));
+    function render(frame) {
+      const p=(frame%frameCount)*TAU/frameCount;
+      const lines=background.map(line=>line.slice());
+      for(let j=0;j<28;j++) {
+        const q=(p/TAU+hash(j,8))%1;
+        const fx=(hash(j,9)+.16*q+.035*sin(p*2+j)+1)%1;
+        if(q>.02&&q<.98) lines[Math.round(q*(rows-1))][Math.round(fx*(cols-1))]=j%3===0?'*':j%3===1?'+':'.';
+      }
+      return lines.map(line=>line.join('')).join('\n');
+    }
+    // Cache frames once; playback only updates a single text node.
+    const frames=Array.from({length:frameCount},(_,i)=>render(i));
+    let index=0;
+    scene.textContent=frames[0];
+    let timer=null;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncPlayback() {
+      if(timer!==null) { clearInterval(timer); timer=null; }
+      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
+        index=(index+1)%frameCount;
+        scene.textContent=frames[index];
+      },delay);
+    }
+    document.addEventListener('visibilitychange',syncPlayback);
+    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+  </script>
+</body>
+</html>

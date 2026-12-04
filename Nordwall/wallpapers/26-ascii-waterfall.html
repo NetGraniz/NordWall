@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII / Waterfall</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 46%, #123d36, #0a2024 54%, #040b13 100%); font-family: Consolas, 'Courier New', monospace; }
+    main { text-align: center; }
+    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
+      background: linear-gradient(180deg, #d4fff0 0%, #6bc6c7 54%, #396c78 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
+    h1 { margin: min(2.6vh, 25px) 0 0; color: #d4fff0; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
+  </style>
+</head>
+<body>
+  <main>
+    <pre id="scene" aria-label="A waterfall descending between rocky cliffs"></pre>
+    <h1>ASCII / WATERFALL</h1>
+  </main>
+  <script>
+    'use strict';
+    const scene = document.getElementById('scene');
+    const cols = 111, rows = 43, frameCount = 96, delay = 100;
+    const {sin,cos,abs,exp,hypot,atan2,floor,min,max,sqrt,PI} = Math;
+    const TAU = PI * 2, glyphs = '  .,:-~=+*#%@';
+    function hash(x,y) { const n=sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
+    function star(x,y,p) { const h=hash(x,y); return h>.986 ? .26+.28*(.5+.5*sin(p*2+h*91)) : h>.978?.17:0; }
+    function sample(x,y,p) {
+      const u=x/(cols-1),v=y/(rows-1);
+
+      const center=.51+.018*sin(v*7), width=.10+.038*sin(v*4);
+      const bank=.19+.045*sin(u*21)+.035*cos(u*46);
+      let q=0;
+      if(v>bank&&v<.76){
+        q=.12+.18*hash(floor(x/2),floor(y/2))+.09*sin(u*73+v*34);
+        if(abs(u-center)<width && v>.23){
+          const f=.5+.5*sin(u*114+2*sin(v*16)-p*2);
+          const streak=.5+.5*cos(v*67-p*4+u*32);
+          q=.36+.35*f+.19*streak;
+          if(abs(u-center)>width*.87)q*=.7;
+        }
+      }else if(v>=.76){
+        q=.12+.17*max(0,sin(u*35+v*75-p*2));
+        const d=hypot((u-center)*1.42,(v-.77)*2);
+        q=max(q,.54*exp(-d*7)*(.5+.5*cos(d*75-p*3)));
+      }else q=star(x,y,p)*.35;
+      const mist=exp(-((((u-.51)/.25)**2+((v-.75)/.065)**2)));
+      q=max(q,.32*mist*(.5+.5*sin(u*52+v*31+p)));
+      return q;
+
+    }
+    function render(frame) {
+      const p=frame*TAU/frameCount, lines=[];
+      for(let y=0;y<rows;y++) {
+        let line='';
+        for(let x=0;x<cols;x++) {
+          const value=sample(x,y,p);
+          line+=glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
+        }
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+    // Cache frames once; playback only updates a single text node.
+    const frames=Array.from({length:frameCount},(_,i)=>render(i));
+    let index=0, timer=null;
+    scene.textContent=frames[0];
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncPlayback() {
+      if(timer!==null) { clearInterval(timer); timer=null; }
+      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
+        index=(index+1)%frameCount;
+        scene.textContent=frames[index];
+      },delay);
+    }
+    document.addEventListener('visibilitychange',syncPlayback);
+    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+  </script>
+</body>
+</html>

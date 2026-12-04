@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII / Clockwork</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 46%, #392b21, #171117 54%, #08090d 100%); font-family: Consolas, 'Courier New', monospace; }
+    main { text-align: center; }
+    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
+      background: linear-gradient(180deg, #f7db9f 0%, #bd8e5d 54%, #73594a 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
+    h1 { margin: min(2.6vh, 25px) 0 0; color: #f7db9f; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
+  </style>
+</head>
+<body>
+  <main>
+    <pre id="scene" aria-label="Meshing brass gears and rotating escapement"></pre>
+    <h1>ASCII / CLOCKWORK</h1>
+  </main>
+  <script>
+    'use strict';
+    const scene = document.getElementById('scene');
+    const cols = 111, rows = 43, frameCount = 96, delay = 100;
+    const {sin,cos,abs,exp,hypot,atan2,floor,min,max,sqrt,PI} = Math;
+    const TAU = PI * 2, glyphs = '  .,:-~=+*#%@';
+    function hash(x,y) { const n=sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
+    function star(x,y,p) { const h=hash(x,y); return h>.986 ? .26+.28*(.5+.5*sin(p*2+h*91)) : h>.978?.17:0; }
+    function sample(x,y,p) {
+      const u=x/(cols-1),v=y/(rows-1);
+
+      function gear(cx,cy,r,n,a){
+        const X=(u-cx)*1.42,Y=v-cy,d=hypot(X,Y),t=atan2(Y,X)-a;
+        const teeth=cos(t*n)>.12?.025:0;
+        const spokes=n===20?5:n===16?4:3, light=cos(atan2(Y,X)+1);
+        if(d>r+teeth||d<r*.13)return 0;
+        if(d>r*.71)return .53+.18*cos(t*n)+.10*light;
+        if(d<r*.28)return .65+.13*cos(t*spokes);
+        if(abs(sin(t*spokes))<.22)return .48+.18*light;
+        if(abs(d-r*.62)<.012)return .37;
+        return 0;
+      }
+      let q=max(gear(.36,.50,.23,20,p/5),gear(.659,.50,.184,16,-p/4),gear(.43,.13,.138,12,-p/3));
+      // Each gear advances four teeth per cycle; spokes and teeth repeat at the seam.
+      const r=hypot((u-.50)*1.42,v-.5),a=atan2(v-.5,(u-.5)*1.42);
+      if(abs(r-.442)<.008)q=max(q,.22);
+      if(r>.418&&r<.44&&cos(a*60)>.86)q=max(q,.38);
+      return q;
+
+    }
+    function render(frame) {
+      const p=frame*TAU/frameCount, lines=[];
+      for(let y=0;y<rows;y++) {
+        let line='';
+        for(let x=0;x<cols;x++) {
+          const value=sample(x,y,p);
+          line+=glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
+        }
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+    // Cache frames once; playback only updates a single text node.
+    const frames=Array.from({length:frameCount},(_,i)=>render(i));
+    let index=0, timer=null;
+    scene.textContent=frames[0];
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncPlayback() {
+      if(timer!==null) { clearInterval(timer); timer=null; }
+      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
+        index=(index+1)%frameCount;
+        scene.textContent=frames[index];
+      },delay);
+    }
+    document.addEventListener('visibilitychange',syncPlayback);
+    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+  </script>
+</body>
+</html>

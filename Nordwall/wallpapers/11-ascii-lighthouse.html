@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII / Lighthouse</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 48%, #102d3c, #07131f 53%, #02070e 100%); font-family: Consolas, 'Courier New', monospace; }
+    main { text-align: center; }
+    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
+      background: linear-gradient(180deg, #e2f6ef 0%, #68b4c2 54%, #306078 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
+    h1 { margin: min(2.6vh, 25px) 0 0; color: #e2f6ef; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
+  </style>
+</head>
+<body>
+  <main>
+    <pre id="scene" aria-label="A lighthouse sweeping its beam over a dark sea"></pre>
+    <h1>ASCII / LIGHTHOUSE</h1>
+  </main>
+  <script>
+    'use strict';
+    const scene = document.getElementById('scene');
+    const cols = 111, rows = 43, frameCount = 96, delay = 100;
+    const {sin,cos,abs,exp,hypot,atan2,floor,min,max} = Math;
+    const TAU = Math.PI * 2, glyphs = '  .,:-~=+*#%@';
+    function hash(x,y) { const n = sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
+    function sample(x,y,p) {
+      const u=x/(cols-1), v=y/(rows-1);
+      const sea=.72+.013*sin(u*18+p*2);
+      const land=.80-.07*exp(-(((u-.68)/.19)**2))+.015*sin(u*35);
+      const towerX=.66, base=.76, top=.34;
+      const beamY=.30+.10*sin(p);
+      const ray=u-towerX;
+      let val=0;
+      if(v<sea){
+        const star=hash(x,y); if(star>.986) val=.23+.26*(.5+.5*sin(p*2+star*29));
+        const d=abs(v-(.34+ray*.32*sin(p)));
+        const extent=.32*(.55+.45*cos(p));
+        if(abs(ray)<extent&&d<.015+abs(ray)*.16) val=max(val,.32*(1-d/(.015+abs(ray)*.16))*(1-abs(ray)/extent));
+        if(v>.48&&v<.56) val=max(val,.08*(.5+.5*sin(u*38+p))*(.5+.5*sin(v*130)));
+      }else{
+        const w=sin(u*59+v*39-p*3)+.6*sin(u*20-v*65+p*2);
+        val=.12+.22*max(0,w/1.6)+.16*exp(-(((u-towerX)/.10)**2))*(.5+.5*cos(v*95-p*4));
+      }
+      if(v>land&&u>.48) val=.30+.17*hash(x,y);
+      if(v>=top+.055&&v<=base&&abs(u-towerX)<.022+.018*(v-top)/(base-top)){
+        val=.62+.16*cos(v*75)+.14*(1-(u-towerX)/.04); if(abs(u-towerX)<.006&&v>.64&&v<.72) val=.12;
+      }
+      if(v>.30&&v<.39&&abs(u-towerX)<.045) val=v<.325?.65:.98;
+      if(v>.265&&v<=.30&&abs(u-towerX)<(.30-v)*1.5) val=.74;
+      return val;
+    }
+    function render(frame) {
+      const p=frame*TAU/frameCount, lines=[];
+      for(let y=0;y<rows;y++) {
+        let line='';
+        for(let x=0;x<cols;x++) {
+          const value=sample(x,y,p);
+          line+=typeof value==='string'?value:glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
+        }
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+    // Cache frames once; playback only updates a single text node.
+    const frames=Array.from({length:frameCount},(_,i)=>render(i));
+    let index=0;
+    scene.textContent=frames[0];
+    let timer=null;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncPlayback() {
+      if(timer!==null) { clearInterval(timer); timer=null; }
+      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
+        index=(index+1)%frameCount;
+        scene.textContent=frames[index];
+      },delay);
+    }
+    document.addEventListener('visibilitychange',syncPlayback);
+    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+  </script>
+</body>
+</html>

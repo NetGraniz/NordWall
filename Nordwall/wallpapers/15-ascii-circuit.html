@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII / Circuit</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 48%, #102e2a, #081815 53%, #030907 100%); font-family: Consolas, 'Courier New', monospace; }
+    main { text-align: center; }
+    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
+      background: linear-gradient(180deg, #caffdf 0%, #57d69c 54%, #237b70 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
+    h1 { margin: min(2.6vh, 25px) 0 0; color: #caffdf; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
+  </style>
+</head>
+<body>
+  <main>
+    <pre id="scene" aria-label="A digital microchip with travelling electrical signals"></pre>
+    <h1>ASCII / CIRCUIT</h1>
+  </main>
+  <script>
+    'use strict';
+    const scene = document.getElementById('scene');
+    const cols = 111, rows = 43, frameCount = 96, delay = 100;
+    const {sin,cos,abs,exp,hypot,atan2,floor,min,max} = Math;
+    const TAU = Math.PI * 2, glyphs = '  .,:-~=+*#%@';
+    function hash(x,y) { const n = sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
+    function sample(x,y,p) {
+      const u=x/(cols-1), v=y/(rows-1);
+      const cx=cols>>1,cy=rows>>1,dx=abs(x-cx),dy=abs(y-cy);
+      let val=0;
+      if(dx<=17&&dy<=10){
+       if(dx===17||dy===10)return .77;
+       if(dx===14||dy===8)return .32;
+       if(dx<9&&dy<5){const r=sin(dx*.8+p*2)*cos(dy*.8-p);return .40+.36*max(0,r);}
+       return (x+y)%4===0?.18:.08;
+      }
+      for(let j=0;j<7;j++){
+       const lane=cy-9+j*3, outer=9+j*3, end=4+j*2;
+       for(const s of [-1,1]){
+        const sx=s*(x-cx), yy=lane+(s===1?0:1), bend=20+j*4;
+        const target=j%2===0?end:rows-1-end;
+        if((y===yy&&sx>=18&&sx<=bend)||(sx===bend&&y>=min(yy,target)&&y<=max(yy,target))||(y===target&&sx>=bend&&sx<=cx-3)){
+         const wave=cos(p*2-(sx+abs(y-yy))*.28+j*.9);val=max(val,.28+.68*max(0,wave)**9);
+        }
+        if(sx===cx-3&&y===target)val=max(val,.8);
+       }
+      }
+      for(let j=0;j<7;j++){const xx=cx-12+j*4;if(x===xx&&dy>10&&dy<19)val=max(val,.32+.58*max(0,cos(p*2-dy*.55+j))**8);}
+      if(val===0&&x%5===0&&y%4===0)val=.12;
+      return val;
+    }
+    function render(frame) {
+      const p=frame*TAU/frameCount, lines=[];
+      for(let y=0;y<rows;y++) {
+        let line='';
+        for(let x=0;x<cols;x++) {
+          const value=sample(x,y,p);
+          line+=typeof value==='string'?value:glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
+        }
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+    // Cache frames once; playback only updates a single text node.
+    const frames=Array.from({length:frameCount},(_,i)=>render(i));
+    let index=0;
+    scene.textContent=frames[0];
+    let timer=null;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncPlayback() {
+      if(timer!==null) { clearInterval(timer); timer=null; }
+      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
+        index=(index+1)%frameCount;
+        scene.textContent=frames[index];
+      },delay);
+    }
+    document.addEventListener('visibilitychange',syncPlayback);
+    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+  </script>
+</body>
+</html>
