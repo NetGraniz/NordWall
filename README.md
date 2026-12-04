@@ -7,6 +7,8 @@
 </p>
 
 <p align="center">
+  <a href="https://netgraniz.github.io/NordWall/"><strong>Preview Wallpaper</strong></a>
+  &nbsp;·&nbsp;
   <a href="https://github.com/NetGraniz/NordWall/releases/latest"><strong>Download Nordwall</strong></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/NetGraniz/NordWall/releases/tag/v0.5.0">v0.5.0 Release</a>
