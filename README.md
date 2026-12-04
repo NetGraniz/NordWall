@@ -7,11 +7,10 @@
 </p>
 
 <p align="center">
-  <a href="https://netgraniz.github.io/NordWall/"><strong>Preview Wallpaper</strong></a>
+  <a href="https://netgraniz.github.io/NordWall/"><strong>Browse wallpapers</strong></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/NetGraniz/NordWall/releases/latest"><strong>Download Nordwall</strong></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/NetGraniz/NordWall/releases/tag/v0.5.0">v0.5.0 Release</a>
+
   &nbsp;·&nbsp;
   <a href="https://github.com/NetGraniz/NordWall/issues">Issues &amp; feedback</a>
 </p>
@@ -55,7 +54,7 @@ Nordwall uses **Microsoft Edge WebView2 Runtime** to display HTML and video. It 
 
 At first launch, Nordwall creates an empty **`Documents\Wallpapers`** folder, respecting your Windows Documents location (including redirected folders). It never silently installs, restores or replaces your wallpaper files.
 
-Download the optional **`Wallpapers.2.0.rar`** pack from the [v0.4.0 release](https://github.com/NetGraniz/NordWall/releases/tag/v0.4.0), or add your own `.html`, `.htm`, `.mp4` and `.webm` files directly to `Documents\Wallpapers`. Then right-click the Nordwall tray icon, select Separate or Span mode, and choose a wallpaper. The wallpaper list is refreshed whenever the tray menu opens.
+Browse the [online wallpaper catalog](https://netgraniz.github.io/NordWall/), preview an animation in your browser, and download its HTML file. Save it directly to `Documents\Wallpapers`, or add your own `.html`, `.htm`, `.mp4` and `.webm` files to that folder. Then right-click the Nordwall tray icon, select Separate or Span mode, and choose a wallpaper. The wallpaper list is refreshed whenever the tray menu opens.
 
 The wallpapers are distributed separately from the application. You can add or remove them freely without rebuilding Nordwall.
 
@@ -77,19 +76,15 @@ Selections are saved and applied immediately; there are no Save or Cancel button
 
 Autostart is **off by default**. When enabled, Nordwall adds an entry under the current Windows user's `Run` registry key. If you move `Nordwall.exe` to a different location, update the autostart setting afterwards.
 
-## Included ASCII wallpapers
+## Wallpaper collection
 
-The source repository includes ten example ASCII animations in [`Nordwall/wallpapers`](Nordwall/wallpapers). These are examples for developers, **not** wallpapers automatically installed by the EXE.
+The source repository currently includes **50 animated ASCII wallpapers** in [`Nordwall/wallpapers`](Nordwall/wallpapers), ranging from abstract patterns and space scenes to natural landscapes, cityscapes and retro technology.
 
-| Original collection | Second collection |
-| --- | --- |
-| Orbit | Tidal |
-| Waves | Matrix Rain |
-| Tunnel | Nocturne |
-| Aurora | Pulse |
-| Galaxy | Ember |
+**[Browse, preview and download wallpapers](https://netgraniz.github.io/NordWall/)**
 
-All ten examples are self-contained HTML files with precomputed animation frames and seamless looping motion. For video wallpapers, playback support depends on the codecs available in your installed WebView2 Runtime.
+The online catalog provides searchable static thumbnails, live browser previews and individual HTML downloads. It uses GitHub Pages and GitHub Actions to regenerate the catalog and thumbnails automatically when wallpaper files are added, modified or removed from the `main` branch. Existing filenames can stay the same when their contents change.
+
+The ASCII wallpapers are standalone HTML files intended for offline use. They are distributed separately from the application and are **not** automatically installed by the EXE. For video wallpapers, playback support depends on the codecs available in your installed WebView2 Runtime.
 
 ## Build from source
 
@@ -110,7 +105,7 @@ release/
   Nordwall-standalone-win-x64.zip
 ```
 
-The publish command bundles .NET and the application assets into the EXE. The separate **WebView2 Runtime** is still required on the destination machine. The example wallpapers are not embedded or copied into the release output.
+The publish command bundles .NET and the application assets into the EXE. The separate **WebView2 Runtime** is still required on the destination machine. The wallpapers are not embedded or copied into the release output.
 
 ## Compatibility and limitations
 
