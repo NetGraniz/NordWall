@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Browse and download free animated HTML wallpapers for NordWall.">
+<meta name="theme-color" content="#151922">
+<title>NordWall — Wallpaper collection</title>
+<style>
+:root{color-scheme:dark;--bg:#151922;--card:#202630;--border:#343e4e;--text:#eceff4;--muted:#a2afbf;--accent:#88c0d0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+header,main,footer{max-width:1440px;margin:auto;padding:24px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--border)}
+.brand{font-weight:700;letter-spacing:-.04em;font-size:24px;color:var(--text)}
+nav{display:flex;gap:20px;flex-wrap:wrap}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+h1{font-size:clamp(28px,5vw,44px);letter-spacing:-.045em;margin:14px 0 8px;line-height:1.15}
+p{color:var(--muted);margin:0 0 12px}
+.toolbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:24px 0}
+input{flex:1;min-width:min(240px,100%);padding:12px 14px;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;font:inherit}
+#count{font-size:13px;color:var(--muted)}
+#catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:16px}
+.card{min-width:0;overflow:hidden;background:var(--card);border:1px solid var(--border);border-radius:10px}
+.card:hover{border-color:var(--accent)}
+.thumb{display:block;background:#090d14;aspect-ratio:16/9}
+.thumb img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+.info{padding:14px 16px}
+.info h2{margin:0;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.filename{font:11px/1.5 Consolas,monospace;color:var(--muted);overflow-wrap:anywhere;margin-top:3px}
+.actions{display:flex;justify-content:space-between;gap:12px;margin-top:14px;font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:13px;border-top:1px solid var(--border);margin-top:32px}
+@media(max-width:540px){header,main,footer{padding:16px}nav{gap:12px;font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="./">NordWall</a>
+  <nav aria-label="Project links">
+    <a href="https://github.com/NetGraniz/NordWall/releases/latest">Get NordWall</a>
+    <a href="https://github.com/NetGraniz/NordWall">GitHub</a>
+  </nav>
+</header>
+<main>
+  <h1>Wallpaper collection</h1>
+  <p>Free animated ASCII wallpapers for Windows. Preview any scene or download its standalone HTML file.</p>
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Search wallpapers..." aria-label="Search wallpapers" disabled>
+    <span id="count" role="status" aria-live="polite">Loading wallpapers…</span>
+  </div>
+  <section id="catalog" aria-label="Wallpapers"></section>
+  <noscript><p>Enable JavaScript to browse the catalog.</p></noscript>
+</main>
+<footer>NordWall · Open-source animated wallpaper engine</footer>
+<script>
+'use strict';
+const catalog = document.querySelector('#catalog');
+const search = document.querySelector('#search');
+const count = document.querySelector('#count');
+let wallpapers = [];
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function makeCard(item) {
+  const url = 'wallpapers/' + encodeURIComponent(item.file) + '?v=' + encodeURIComponent(item.revision);
+  const card = element('article', 'card');
+  const thumb = element('a', 'thumb');
+  thumb.href = url;
+  thumb.target = '_blank';
+  thumb.rel = 'noopener noreferrer';
+  thumb.setAttribute('aria-label', 'Live preview: ' + item.name);
+  const img = element('img');
+  img.src = 'previews/' + encodeURIComponent(item.preview) + '?v=' + encodeURIComponent(item.revision);
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.alt = item.name + ' wallpaper';
+  img.width = 960;
+  img.height = 540;
+  thumb.append(img);
+  const info = element('div', 'info');
+  const actions = element('div', 'actions');
+  const play = element('a', '', 'Live preview ↗');
+  play.href = url;
+  play.target = '_blank';
+  play.rel = 'noopener noreferrer';
+  const download = element('a', '', 'Download HTML');
+  download.href = url;
+  download.download = item.file;
+  actions.append(play, download);
+  info.append(element('h2', '', item.name), element('div', 'filename', item.file), actions);
+  card.append(thumb, info);
+  return card;
+}
+function render() {
+  const query = search.value.trim().toLowerCase();
+  const filtered = wallpapers.filter(item =>
+    (item.name + ' ' + item.file).toLowerCase().includes(query)
+  );
+  count.textContent = filtered.length + ' / ' + wallpapers.length + ' wallpapers';
+  catalog.replaceChildren(...filtered.map(makeCard));
+  if (!filtered.length) catalog.append(element('p', '', 'No matching wallpapers.'));
+}
+search.addEventListener('input', render);
+async function init() {
+  try {
+    const response = await fetch('./catalog.json', {cache:'no-cache'});
+    if (!response.ok) throw new Error('Catalog unavailable');
+    wallpapers = await response.json();
+    if (!Array.isArray(wallpapers)) throw new Error('Invalid catalog');
+    search.disabled = false;
+    render();
+  } catch (error) {
+    count.textContent = 'Unable to load the catalog. Please refresh the page.';
+    console.error(error);
+  }
+}
+init();
+</script>
+</body>
+</html>
