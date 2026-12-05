@@ -1,75 +1,114 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ASCII / Hourglass</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 48%, #35271f, #1a1517 53%, #08090e 100%); font-family: Consolas, 'Courier New', monospace; }
-    main { text-align: center; }
-    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
-      background: linear-gradient(180deg, #fff0c7 0%, #d6a76c 54%, #8c644c 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
-    h1 { margin: min(2.6vh, 25px) 0 0; color: #fff0c7; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
-  </style>
-</head>
-<body>
-  <main>
-    <pre id="scene" aria-label="An hourglass with endlessly cycling grains of sand"></pre>
-    <h1>ASCII / HOURGLASS</h1>
-  </main>
-  <script>
-    'use strict';
-    const scene = document.getElementById('scene');
-    const cols = 111, rows = 43, frameCount = 96, delay = 100;
-    const {sin,cos,abs,exp,hypot,atan2,floor,min,max} = Math;
-    const TAU = Math.PI * 2, glyphs = '  .,:-~=+*#%@';
-    function hash(x,y) { const n = sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
-    function sample(x,y,p) {
-      const u=x/(cols-1), v=y/(rows-1);
-      const xx=abs((u-.5)*1.46), yy=v-.5, ay=abs(yy);
-      const edge=.035+.27*(ay/.38)**.82;let val=0;
-      if(ay<.38&&abs(xx-edge)<.011)val=.65+.12*cos(v*23);
-      if(ay>.375&&ay<.415&&xx<.33)val=.80-.18*hash(x,y);
-      if(ay<.38&&xx<edge-.014){
-       const fill=.5+.5*cos(p);const h=.07+.23*fill;
-       if(yy<0){const boundary=-.37+h+min(.08,xx*.3);if(yy<boundary&&yy>-.37)val=max(val,.46+.28*hash(x,y));}
-       else{const peak=.37-(.30-h);if(yy>peak+xx*.75&&yy<.37)val=max(val,.49+.28*hash(x,y));}
-       if(yy>-.14&&yy<.26&&xx<.010+.010*max(0,yy)&&hash(x,y+floor((p/TAU)*96)%96)>.36)val=max(val,.75);
-      }
-      if(hash(x,y)>.993&&xx>.35)val=.13;
-      return val;
-    }
-    function render(frame) {
-      const p=frame*TAU/frameCount, lines=[];
-      for(let y=0;y<rows;y++) {
-        let line='';
-        for(let x=0;x<cols;x++) {
-          const value=sample(x,y,p);
-          line+=typeof value==='string'?value:glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
-        }
-        lines.push(line);
-      }
-      return lines.join('\n');
-    }
-    // Cache frames once; playback only updates a single text node.
-    const frames=Array.from({length:frameCount},(_,i)=>render(i));
-    let index=0;
-    scene.textContent=frames[0];
-    let timer=null;
-    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-    function syncPlayback() {
-      if(timer!==null) { clearInterval(timer); timer=null; }
-      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
-        index=(index+1)%frameCount;
-        scene.textContent=frames[index];
-      },delay);
-    }
-    document.addEventListener('visibilitychange',syncPlayback);
-    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
-    syncPlayback();
-  </script>
-</body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ASCII / Hourglass</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 43%,#261a48 0%,#070710 74%);font-family:Consolas,'Courier New',monospace}main{text-align:center;width:100%}#stage{position:relative;width:max-content;margin:auto;font-size:min(1.30vw,1.52vh,18px);line-height:1.06}pre{font:inherit;line-height:inherit;white-space:pre;margin:0;text-align:left}#stage pre:not(:first-child){position:absolute;inset:0;pointer-events:none}#atmosphere{color:#66569b}#frame{color:#b3a0e7}#glass{color:#ddd4fa}#sand{color:#e3c5ff}h1{color:#ddd4fa;opacity:.85;font-size:min(1.5vw,2.1vh,23px);letter-spacing:.48em;font-weight:400;margin:1.8vh 0 0}@media(prefers-reduced-motion:reduce){*{animation:none}}
+</style></head><body><main><div id="stage" role="img" aria-label="ASCII hourglass with sand falling and a half-turn after each drain"><pre id="atmosphere" aria-hidden="true"></pre><pre id="frame" aria-hidden="true"></pre><pre id="glass" aria-hidden="true"></pre><pre id="sand" aria-hidden="true"></pre></div><h1>ASCII / HOURGLASS</h1></main>
+<script>
+'use strict';
+const theme={"kind": "cosmic", "w": 10.0, "h": 15.8};
+const cols=111,rows=49,halfCycle=144,frameCount=halfCycle*2,delay=80;
+const {sin,cos,abs,floor,round,min,max,sqrt,PI}=Math,TAU=2*PI;
+const ids=['atmosphere','frame','glass','sand'];
+const nodes=ids.map(id=>document.getElementById(id));
+const W=theme.w,H=theme.h,aspect=.57;
+function hash(x,y){const n=sin(x*127.1+y*311.7+19.19)*43758.5453;return n-floor(n)}
+function grid(){return Array.from({length:rows},()=>Array(cols).fill(' '))}
+function put(g,x,y,ch){x=round(x);y=round(y);if(x>=0&&x<cols&&y>=0&&y<rows)g[y][x]=ch}
+function line(g,x,y,X,Y,ch){const n=max(abs(X-x),abs(Y-y),1);for(let i=0;i<=n;i++)put(g,x+(X-x)*i/n,y+(Y-y)*i/n,ch)}
+function str(g){return g.map(r=>r.join('')).join('\n')}
+// The glass vessel is symmetric, but the two caps are individually marked.
+// Coordinates are in physical units; the horizontal scale compensates for glyph aspect.
+function wall(y){const t=abs(y)/H;return 1.05+(W-1.05)*Math.pow(sin(min(1,t)*PI/2),1.22)}
+const mass=round(.77*Array.from({length:rows},(_,y)=>y-(rows-1)/2).filter(y=>y<-.35&&abs(y)<H-.62).reduce((n,y)=>n+Array.from({length:cols},(_,x)=>(x-(cols-1)/2)*aspect).filter(x=>abs(x)<wall(y)-.65).length,0));
+function phaseOf(i){const half=floor(i/halfCycle),k=i%halfCycle;const drain=min(1,k/110);const flip=max(0,min(1,(k-116)/27));const eased=flip*flip*(3-2*flip);return {half,k,drain,flip,angle:half*PI+PI*eased}}
+function render(i){
+ const p=phaseOf(i),t=TAU*i/frameCount,ca=cos(p.angle),sa=sin(p.angle);
+ const bg=grid(),frame=grid(),glass=grid(),sand=grid();
+ const interior=[[],[]];
+ // Sparse ambient details remain stationary relative to the desktop.
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+   const X=(x-(cols-1)/2)*aspect,Y=y-(rows-1)/2;
+   const h=hash(x,y),r=Math.hypot(X,Y),a=Math.atan2(Y,X);
+   let ch=' ';
+   if(theme.kind==='cosmic'){
+     if(h>.993)ch=sin(t*2+h*90)>.2?'*':'.';
+     if(abs(r-21.4)<.32&&cos(a*8-t)>.0)ch=':';
+     if(abs(r-23.6)<.3&&cos(a*12+t)>.65)ch='.';
+   } else if(theme.kind==='polar'){
+     if(abs(r-22)<.28&&cos(a*20)>.35)ch='+';
+     if(h>.997)ch='.';
+   } else if(theme.kind==='marine'){
+     if(Y>19&&abs(sin(X*.37+Y*1.4-t*4))>.90)ch='~';
+     if(h>.996&&Y<17)ch='.';
+   } else if(theme.kind==='relic'){
+     if(Y>20+1.2*sin(X*.17+t))ch=h>.65?':':'.';
+     if(h>.994&&Y<18)ch='.';
+   } else if(h>.995)ch=cos(t+h*90)>0?'.':':';
+   bg[y][x]=ch;
+   // Inverse rotation: translate each screen cell into the local vessel frame.
+   const lx=ca*X+sa*Y,ly=-sa*X+ca*Y,ax=abs(lx),ay=abs(ly),edge=wall(ly);
+   let f=' ',g=' ';
+   if(ay<=H+.05 && ax<=edge+.48){
+     bg[y][x]=' ';
+     if(ay<H-.62&&ax<edge-.65&&ay>.35){
+       // Each half is filled from its lowest world-space points. A small
+       // slope produces a granular surface without moving sand upward.
+       const chamber=ly<0?0:1;
+       const upright=abs(sa)<.035;
+       const pile=upright && Y>0 ? .27*abs(X):0;
+       interior[chamber].push({x,y,rank:Y-pile+(h-.5)*.18});
+     }
+     if(abs(ax-edge)<.53)g=ly<0?(lx<0?'\\':'/'):(lx<0?'/':'\\');
+     else if(ay>H-.62)g='-';
+     else if(lx<0&&abs(lx+edge-1.35)<.24&&ay>4&&ay<H-1&&h>.25)g='.';
+   }
+   const cap=ay-H;
+   if(cap>=-.05&&cap<=2.5){
+     const width=W+(cap<.85?1.1:cap<1.8?2.0:1.4);
+     if(ax<width){bg[y][x]=' ';g=' ';f=cap<.55||cap>1.9?'=':theme.kind==='relic'?(round(lx*2)%4===0?'o':'#'):theme.kind==='polar'?(round(lx*2)%3===0?'+':'#'):(ly<0?'#':'%');}
+   }
+   // Design-specific supports and ornamental hardware rotate with the vessel.
+   const rail=W+2.0;
+   if(theme.kind==='classic'||theme.kind==='marine'||theme.kind==='relic'||theme.kind==='polar'){
+     if(ay<H&&abs(ax-rail)<.62){f=theme.kind==='polar'?(round(ly)%4===0?'+':'|'):theme.kind==='relic'?(round(ly)%3===0?'o':'|'):'|';bg[y][x]=' ';}
+     if(abs(ax-rail)<1.25&&abs(ay-(H-1.7))<.75)f='O';
+     if(theme.kind==='polar'&&abs(ax-rail-1.2)<.38&&ay<H-2)f=':';
+   }
+   if(theme.kind==='cosmic'&&ay>H+.65&&ay<H+2.2&&ax<3)f=ly<0?'*':'+';
+   if(f!==' ')frame[y][x]=f;
+   if(g!==' ')glass[y][x]=g;
+ }
+ // Keep the amount of sand in each physical chamber constant during a flip.
+ // During draining it is transferred only from the world-upper to the world-lower bulb.
+ const from=p.half%2,to=1-from;
+
+ const volumes=[0,0];volumes[from]=round(mass*(1-p.drain));volumes[to]=mass-volumes[from];
+ for(let c=0;c<2;c++){
+   interior[c].sort((a,b)=>b.rank-a.rank);
+   const n=min(volumes[c],interior[c].length);
+   for(let k=0;k<n;k++){
+     const q=interior[c][k],h=hash(q.x,q.y);
+     sand[q.y][q.x]=h>.82?'@':h>.53?'%':h>.23?'#':'+';
+     glass[q.y][q.x]=' ';bg[q.y][q.x]=' ';
+   }
+ }
+ // Falling grains are emitted only when upright, never during the turn.
+ if(p.k<110&&p.drain<1){
+   for(let y=rows>>1;y<rows;y++){
+     const x0=(cols-1)/2;
+     if(y-(rows-1)/2>=H-.6)break;
+     if(sand[y][x0]!==' ')break;
+     if((y+i)%3!==0){sand[y][x0]=(y+i)%4===0?'*':'.';glass[y][x0]=' ';}
+   }
+ }
+ return [str(bg),str(frame),str(glass),str(sand)];
+}
+// Show the first frame immediately, then cache all frames before timed playback.
+const frames=Array.from({length:frameCount},(_,i)=>render(i));
+let index=0,timer=null;
+function display(i){frames[i].forEach((text,j)=>nodes[j].textContent=text)}
+function tick(){index=(index+1)%frames.length;display(index)}
+const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+function syncPlayback(){if(timer!==null){clearInterval(timer);timer=null}if(!document.hidden&&!motion.matches)timer=setInterval(tick,delay)}
+display(0);document.addEventListener('visibilitychange',syncPlayback);if(motion.addEventListener)motion.addEventListener('change',syncPlayback);syncPlayback();
+</script></body></html>
