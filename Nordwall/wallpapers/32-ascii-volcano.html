@@ -1,447 +1,134 @@
-<!doctype html>
-    <html lang="en">
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>ASCII / Volcano</title>
-      <style>
-        :root { color-scheme: dark; }
-        * { box-sizing: border-box; }
-        html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
-        body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 82%, #4b1818 0%, #170c10 42%, #07070a 100%); font-family: Consolas, 'Courier New', monospace; }
-        main { width: 100%; text-align: center; transform: translateY(-1vh); }
-        pre { margin: 0 auto; width: max-content; max-width: 100%; font-size: clamp(6px, .86vw, 15px); line-height: 1.10; letter-spacing: .03em; background: linear-gradient(180deg, #ffe7b2 0%, #ffb56c 34%, #ff6d51 72%, #aa3448 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 10px #00000018; }
-        h1 { margin: 22px 0 0; font-size: clamp(14px, 1.45vw, 24px); font-weight: 400; letter-spacing: .52em; color: #efbea4; }
-      </style>
-    </head>
-    <body>
-      <main>
-        <pre id="scene" aria-label="ASCII volcano with lava and sparks"></pre>
-        <h1>ASCII / VOLCANO</h1>
-      </main>
-      <script>const THEME = {"kind": "volcano"};
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ASCII / Volcano</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 48%,#341b15,#120c12 58%,#08070b);font-family:Consolas,'Courier New',monospace;color:#f4c7a5}main{text-align:center}canvas{display:block;width:min(94vw,138vh,1208px);height:auto;max-height:84vh;object-fit:contain;margin:auto;mask-image:radial-gradient(ellipse 78% 75% at 50% 50%,#000 68%,transparent 100%)}h1{font-size:min(1.5vw,2.3vh,24px);font-weight:400;letter-spacing:.48em;margin:min(2vh,20px) 0 0;opacity:.85}
+</style></head><body><main><canvas id="scene" role="img" aria-label="Animated ASCII volcanic landscape"></canvas><h1>ASCII / VOLCANO</h1></main><script>const T={"kind": 1, "cx": 71, "peak": 30, "base": 50, "width": 73, "wind": -1, "sky": ["#341b15", "#120c12", "#08070b"], "colors": ["#5a4149", "#9c7566", "#c9a08a", "#62403e", "#ad3f2e", "#ff6332", "#ffb85b", "#fff3b0", "#bfa18b", "#80554a"], "label": "#f4c7a5"};
 
 'use strict';
-const scene = document.getElementById('scene');
-const cols = 111, rows = 43, frameCount = 96;
-const tau = Math.PI * 2;
-const shades = '   ..,,::--==++**##%%@@';
-const frames = [];
-function hash(x, y) {
-  const n = Math.sin(x * 127.1 + y * 311.7 + 19.19) * 43758.5453123;
-  return n - Math.floor(n);
+const W=151,H=55,N=144,DELAY=85, TAU=Math.PI*2;
+const {sin,cos,abs,exp,sqrt,floor,round,min,max,PI}=Math;
+const clamp=(a,l=0,h=1)=>min(h,max(l,a));
+function hash(x,y){let a=sin(x*127.1+y*311.7+71.7)*43758.5453;return a-floor(a)}
+const glyph=' .,:;-=+*#%@';
+const code=(ch,c)=>((c+1)<<8)|ch.charCodeAt(0);
+function put(g,x,y,ch,c){x=round(x);y=round(y);if(x>=0&&x<W&&y>=0&&y<H)g[y*W+x]=code(ch,c)}
+function tone(g,x,y,a,c){const ch=glyph[round(clamp(a)*(glyph.length-1))];if(ch!==' ')put(g,x,y,ch,c)}
+const {kind,cx,peak,base,width,wind,colors}=T;
+function ridge(x){
+ const d=(x-cx)/width,a=abs(d); if(a>1.04)return H+10;
+ const j=1.0*sin(x*.32)+.7*cos(x*.79)+.45*sin(x*1.51);
+ if(kind===1)return peak+(base-peak)*Math.pow(a,.82)+j*.55;
+ if(kind===2)return peak+(base-peak)*Math.pow(max(0,a-.15)/.85,.95)+j+5*exp(-((d/.13)**2))-2*exp(-(((a-.19)/.08)**2));
+ return peak+(base-peak)*Math.pow(max(0,a-.055)/.945,kind===3?1.26:1.13)+j*.8;
 }
-function pset(grid, x, y, ch) {
-  if (x >= 0 && x < cols && y >= 0 && y < rows) grid[y][x] = ch;
+const surface=Array.from({length:W},(_,x)=>ridge(x));
+const fixed=new Uint16Array(W*H);
+// Distant sky and geological strata. All random textures are deterministic.
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+ const r=surface[x], n=hash(x,y), u=x/W;
+ if(y<r){
+   const back=base-6+3.5*sin(x*.072+1)+1.7*cos(x*.21);
+   if(y>=back&&kind!==4)tone(fixed,x,y,.12+.16*n,0);
+   else if(n>.994&&y<peak+8)put(fixed,x,y,n>.998?'+':'.',0);
+   if(kind===3 && y<19 && abs(y-(9+2*sin(x*.07)))<2&&n>.65)tone(fixed,x,y,.18+.13*n,0);
+ } else if(y<=base+1){
+   const depth=(y-r)/max(1,base-r),side=(x-cx)/width;
+   const seam=sin(x*.28+y*.85)+.5*cos(x*.62-y*.56);
+   let value=.26+.19*n+.12*seam+.11*(1-side);
+   let c=side<-.1?1:0;
+   if(kind===3&&y<peak+12+3*sin(x*.19)&&n>.13){c=2;value=.36+.35*n+.13*seam;}
+   if(depth<.08){c=kind===3?2:1;value=.47+.23*n;}
+   if(abs(seam)<.12){c=3;value=.2+.16*n;}
+   if(depth>.82)value*=.7;
+   tone(fixed,x,y,value,c);
+ }
+ if(y>base&&kind!==4){const line=sin(x*.18+y*.7)+sin(x*.052-y*.25);if(n>.25)tone(fixed,x,y,.12+.12*n+.08*line,3);}
 }
-function line(grid, x0, y0, x1, y1, ch) {
-  const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
-  const dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
-  let err = dx + dy;
-  while (true) {
-    pset(grid, x0, y0, ch);
-    if (x0 === x1 && y0 === y1) break;
-    const e2 = 2 * err;
-    if (e2 >= dy) { err += dy; x0 += sx; }
-    if (e2 <= dx) { err += dx; y0 += sy; }
-  }
+// Crater rim and lava channels with perspective-dependent width.
+const streams=kind===1?[
+ {start:-19,end:-53,bend:7,w:3.8},{start:1,end:10,bend:-9,w:4.3},{start:19,end:57,bend:4,w:2.2}
+]:kind===2?[{start:-1,end:32,bend:-9,w:3.3}]:kind===4?[{start:0,end:17,bend:7,w:2.8},{start:-1,end:-24,bend:-5,w:1.3}]:[{start:0,end:-31,bend:7,w:3.4},{start:1,end:24,bend:-5,w:2.2}];
+function generate(f){
+ const p=TAU*f/N,g=fixed.slice();
+ // Low cloud or moon behind the mountain.
+ if(kind===0||kind===3||kind===4){const mx=kind===4?30:kind===3?35:121,my=10;
+ for(let y=3;y<19;y++)for(let x=mx-14;x<=mx+14;x++){
+ const d=sqrt(((x-mx)/12)**2+((y-my)/6)**2);if(d<1&&y<surface[x])tone(g,x,y,.43+.25*(1-d)+.12*hash(x,y),2);
+ }}
+ // Coherent ascending ash plume; the motion uses only integer harmonics of the cycle.
+ for(let y=0;y<peak+2;y++){
+ const t=clamp((peak-y)/max(peak,1)), spread=3+22*t;
+ const center=cx+wind*(5*t+16*t*t)+3*t*sin(p+6*t)+1.5*sin(2*p-10*t)*t;
+ for(let x=max(0,floor(center-spread*1.7));x<min(W,center+spread*1.7);x++){
+ if(y>=surface[x])continue;
+ const d=(x-center)/spread, n=hash(x,y), eddy=.58+.20*sin(x*.40+y*.8-p*2)+.14*cos(x*.24-y*.56+p*3);
+ const density=exp(-d*d*2.6)*eddy*(.9-.46*t)*min(1,(y+1)/4);
+ if(density>.11&&n<density+.30)tone(g,x,y,density*.8+.07*n,t<.22?8:kind===3?9:0);
+ }}
+ // Hot crater or fissure.
+ const rim=kind===1?21:kind===2?15:5;
+ for(let x=cx-rim;x<=cx+rim;x++){
+ const y=round(surface[x])+1, a=.55+.35*sin(p*3+x*.6);
+ if(kind!==1||hash(x,5)>.12){put(g,x,y,glyph[7+round(a*4)],a>.7?7:6);if(hash(x,4)>.32)put(g,x,y+1,'=',5);}
+ }
+ // River channels: hot core moves downhill; cooling margins remain dim.
+ for(const s of streams){const sy=round(surface[round(cx+s.start)])+1;
+ for(let y=sy;y<=base+1;y++){
+ const t=(y-sy)/max(1,base+1-sy), xx=cx+s.start+(s.end-s.start)*t+s.bend*sin(PI*t)+1.6*sin(t*15+s.start)*sin(PI*t);
+ const w=.75+s.w*(.25+.75*t);
+ for(let x=floor(xx-w-1);x<=xx+w+1;x++){
+ if(x<0||x>=W||y<surface[x])continue;
+ const d=abs(x-xx)/w,n=hash(x,y),pulse=.5+.5*sin(t*29-p*4+x*.19);
+ if(d<1.16){const c=d>.84?4:d>.52?5:pulse>.72?7:6; tone(g,x,y,.46+.34*(1-min(1,d))+.13*pulse+.09*n,c);}
+ }
+ }}
+ // Caldera lava pool and concentric convection ridges.
+ if(kind===2){for(let y=43;y<=49;y++)for(let x=48;x<105;x++){
+ const d=sqrt(((x-76)/30)**2+((y-47)/4.8)**2);if(d<1){const q=.5+.5*sin(d*19-p*3+x*.12);tone(g,x,y,.36+.52*q,q>.7?6:q>.3?5:4);}
+ }}
+ // Lava fountain: ballistic paths fade before restarting, never teleport visibly.
+ const count=kind===1?62:kind===2?32:85;
+ for(let i=0;i<count;i++){
+ const t=((f*(1+i%2)+floor(hash(i,31)*N))%N)/N;
+ if(t<.035||t>.94)continue;
+ const origin=kind===1?cx+(hash(i,7)-.5)*36:cx+(hash(i,7)-.5)*6;
+ const reach=(hash(i,8)-.5)*(kind===1?28:52),height=(kind===1?4:7)+hash(i,9)*(kind===1?9:17);
+ const x=origin+reach*t+wind*t*t*5,y=surface[round(origin)]-4*height*t*(1-t);
+ if(y>=surface[clamp(round(x),0,W-1)])continue;
+ const fade=sin(PI*t);if(fade<.19)continue;
+ put(g,x,y,t<.4?'*':t<.72?'+':'.',t<.28?7:t<.65?6:4);
+ if(i%7===0&&t<.65)put(g,x-reach*.022,y+1,'.',5);
+ }
+ // Far-travelling ash and drifting snow, in front of the landscape.
+ for(let i=0;i<(kind===3?48:36);i++){
+ const t=((f+floor(hash(i,78)*N))%N)/N;
+ const x=(hash(i,79)*W+wind*t*W+W)%W;
+ const y=kind===3?(hash(i,80)*H+t*H)%H:3+hash(i,80)*29+2*sin(p+ i);
+ if(y<surface[round(x)%W]||kind===3&&i%3===0)put(g,x,y,i%7===0?'*':'.',kind===3?2:8);
+ }
+ if(kind===4){ // Water reflects the fiery sky, with perspective and coherent ripples.
+ for(let y=base+2;y<H;y++)for(let x=0;x<W;x++){
+ const d=(y-base)/(H-base), n=hash(x,y), wave=.5+.5*sin(x*(.19+.24*d)+y*1.8-p*2);
+ const reflect=exp(-(((x-cx)/(10+16*d))**2))*wave;
+ if(wave>.39||reflect>.16)tone(g,x,y,.10+.27*wave+.25*reflect+.08*n,reflect>.42?5:reflect>.22?4:9);
+ }}
+ return g;
 }
-function fillMountain(grid, peakY, leftBase, rightBase, fillChar, ridgeChar) {
-  for (let y = peakY; y < rows; y++) {
-    const t = (y - peakY) / (rows - peakY);
-    const left = Math.floor(leftBase + (cols * 0.5 - leftBase) * t);
-    const right = Math.floor(rightBase + (cols * 0.5 - rightBase) * t);
-    for (let x = left; x <= right; x++) pset(grid, x, y, y === peakY ? ridgeChar : fillChar);
-  }
-}
-function starField(grid, threshold=0.994) {
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const s = hash(x, y);
-    if (s > threshold) grid[y][x] = '.';
-    if (s > threshold + 0.004) grid[y][x] = '+';
-  }
-}
-function addMoon(grid, ux, uy, rx, ry) {
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const u = x / (cols - 1), v = y / (rows - 1);
-    const d = Math.hypot((u - ux) / rx, (v - uy) / ry);
-    if (d < 0.9) grid[y][x] = d < 0.72 ? '@' : ':';
-  }
-}
-function addSun(grid, ux, uy, rx, ry) { addMoon(grid, ux, uy, rx, ry); }
+const frames=Array.from({length:N},(_,i)=>generate(i));
+const canvas=document.getElementById('scene'), ctx=canvas.getContext('2d',{alpha:false});
+const CW=1208,CH=770, DX=8,DY=14;
+canvas.width=CW;canvas.height=CH;
+const backdrop=document.createElement('canvas');backdrop.width=CW;backdrop.height=CH;
+const bc=backdrop.getContext('2d');const bg=bc.createRadialGradient(CW*.52,CH*.49,18,CW*.5,CH*.5,CW*.62);
+bg.addColorStop(0,T.sky[0]);bg.addColorStop(.55,T.sky[1]);bg.addColorStop(1,T.sky[2]);bc.fillStyle=bg;bc.fillRect(0,0,CW,CH);
+// The background and glyph palette are cached. One text draw per occupied color/row.
+function draw(index){const a=frames[index];ctx.drawImage(backdrop,0,0);ctx.font='13px Consolas, "Courier New", monospace';ctx.textAlign='left';ctx.textBaseline='top';
+ for(let y=0;y<H;y++){
+ const lines=Array.from({length:colors.length},()=>[]),used=new Array(colors.length).fill(false);
+ for(let x=0;x<W;x++){const v=a[y*W+x],c=(v>>8)-1;for(let j=0;j<colors.length;j++)lines[j].push(c===j?String.fromCharCode(v&255):' ');if(c>=0)used[c]=true;}
+ for(let j=0;j<colors.length;j++)if(used[j]){ctx.fillStyle=colors[j];ctx.fillText(lines[j].join(''),0,y*DY,CW);}
+ }}
+let index=0,timer=null;draw(0);
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+function sync(){if(timer!==null){clearInterval(timer);timer=null;}if(!document.hidden&&!motion.matches)timer=setInterval(()=>{index=(index+1)%N;draw(index)},DELAY);}
+document.addEventListener('visibilitychange',sync);if(motion.addEventListener)motion.addEventListener('change',sync);sync();
 
-for (let frame = 0; frame < frameCount; frame++) {
-  const phase = frame * tau / frameCount;
-  const grid = Array.from({ length: rows }, () => Array(cols).fill(' '));
-  switch (THEME.kind) {
-    case 'nebula': {
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        const u = x / (cols - 1), v = y / (rows - 1);
-        const dx1 = u - (.34 + .04 * Math.cos(phase));
-        const dy1 = v - (.46 + .03 * Math.sin(phase * 1.5));
-        const dx2 = u - (.66 + .04 * Math.cos(phase + 1.8));
-        const dy2 = v - (.54 + .04 * Math.sin(phase * 1.2 + .7));
-        const cloud = Math.exp(-(dx1*dx1*18 + dy1*dy1*35)) + .9 * Math.exp(-(dx2*dx2*20 + dy2*dy2*32));
-        const swirl = .5 + .5 * Math.sin(u * 16 + phase + v * 9) * Math.cos(v * 13 - phase * 2);
-        const density = cloud * (.4 + .6 * swirl);
-        if (density > .09) grid[y][x] = shades[Math.min(shades.length - 1, Math.floor(density * (shades.length - 1)))];
-        else {
-          const star = hash(x, y);
-          if (star > .992) grid[y][x] = Math.sin(phase * 2 + x) > 0 ? '*' : '+';
-          else if (star > .987) grid[y][x] = '.';
-        }
-      }
-      break;
-    }
-    case 'volcano': {
-      const peakY = 18;
-      for (let y = peakY; y < rows; y++) {
-        const left = Math.floor(cols * (.15 + .35 * (y - peakY) / (rows - peakY)));
-        const right = Math.floor(cols * (.85 - .35 * (y - peakY) / (rows - peakY)));
-        for (let x = left; x <= right; x++) pset(grid, x, y, y > 38 ? '_' : '#');
-      }
-      for (let x = 46; x <= 64; x++) pset(grid, x, peakY, '_');
-      for (let y = peakY + 1; y < rows - 1; y++) {
-        const t = (y - peakY) / (rows - peakY);
-        const center = cols * .5 + 3 * Math.sin(phase + t * 5);
-        const w = 2 + Math.floor(4 * (1 - t));
-        for (let x = Math.floor(center - w); x <= Math.floor(center + w); x++) if (hash(x, y + frame) > .18) pset(grid, x, y, t < .3 ? '@' : t < .6 ? '%' : '+');
-      }
-      for (let s = 0; s < 34; s++) {
-        const step = ((frame + s * 5) % frameCount) / frameCount;
-        if (step < .12 || step > .95) continue;
-        const x = Math.floor(cols * .5 + (hash(s, 2) - .5) * 20 + Math.sin(step * 7 + s) * 4);
-        const y = Math.floor(peakY - step * 18 + hash(s, 3) * 2);
-        pset(grid, x, y, step < .55 ? '*' : '.');
-      }
-      break;
-    }
-    case 'cathedral': {
-      addMoon(grid, .73, .20, .08, .11); starField(grid, .996);
-      const base = 34;
-      for (let x = 24; x <= 86; x++) pset(grid, x, base, '#');
-      line(grid, 24, base, 32, 18, '#'); line(grid, 32, 18, 40, base, '#');
-      line(grid, 86, base, 78, 18, '#'); line(grid, 78, 18, 70, base, '#');
-      line(grid, 44, base, 44, 14, '#'); line(grid, 66, base, 66, 14, '#');
-      line(grid, 50, base, 50, 9, '#'); line(grid, 60, base, 60, 9, '#');
-      line(grid, 50, 9, 55, 4, '#'); line(grid, 60, 9, 55, 4, '#');
-      for (let x = 40; x <= 70; x++) pset(grid, x, 18, '#');
-      for (let y = 19; y < base; y++) for (let x = 40; x <= 70; x++) if (x === 40 || x === 70 || y === base - 1) pset(grid, x, y, '#');
-      const pulse = Math.sin(phase * 2) > 0 ? '*' : 'o';
-      pset(grid, 55, 22, pulse); pset(grid, 54, 22, '.'); pset(grid, 56, 22, '.'); pset(grid, 55, 21, pulse); pset(grid, 55, 23, pulse);
-      for (let x = 47; x <= 63; x += 4) for (let y = 24; y <= 30; y += 3) pset(grid, x, y, '|');
-      break;
-    }
-    case 'rainy': {
-      const lights = [[.22,.68,'@'], [.31,.73,'%'], [.42,.66,'#'], [.56,.70,'@'], [.65,.64,'#'], [.76,.72,'%']];
-      for (const [ux,vy,ch] of lights) {
-        const cx = Math.floor(ux * cols), cy = Math.floor(vy * rows);
-        for (let oy = -2; oy <= 2; oy++) for (let ox = -3; ox <= 3; ox++) if (Math.hypot(ox/3, oy/2) < 1.1) pset(grid, cx + ox, cy + oy, Math.hypot(ox/3, oy/2) < .5 ? ch : '.');
-      }
-      for (let x = 0; x < cols; x++) {
-        const seed = hash(x, 4), speed = 1 + Math.floor(seed * 3), offset = (frame * speed + Math.floor(seed * frameCount)) % (rows + 12) - 6;
-        for (let y = 0; y < rows; y++) {
-          const k = (y + offset) % 13;
-          if (k === 0 || k === 1) pset(grid, x, y, y % 3 === 0 ? '|' : '.');
-        }
-      }
-      break;
-    }
-    case 'lanterns': {
-      starField(grid, .995);
-      for (let i = 0; i < 8; i++) {
-        const lx = .14 + i * .1 + (i % 2) * .03;
-        const ly = .88 - i * .08;
-        const scale = .8 + (i % 3) * .2;
-        const drift = hash(i,7) * tau;
-        const cx = Math.floor((lx + .02 * Math.sin(phase + drift)) * cols);
-        const bodyY = Math.floor((ly - .06 * ((frame + i * 7) % frameCount) / frameCount + .02 * Math.sin(phase * 2 + drift)) * rows);
-        const w = Math.max(2, Math.floor(2.6 * scale)), h = Math.max(2, Math.floor(3.1 * scale));
-        for (let oy = -h; oy <= h; oy++) for (let ox = -w; ox <= w; ox++) {
-          const dx = ox / (w + .2), dy = oy / (h + .2);
-          if (dx*dx + dy*dy < 1) pset(grid, cx + ox, bodyY + oy, Math.abs(oy) < h * .3 ? '@' : '%');
-        }
-        pset(grid, cx, bodyY - h - 1, '.'); pset(grid, cx, bodyY + h + 1, '|');
-      }
-      break;
-    }
-    case 'submarine': {
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        const u = x / cols, v = y / rows;
-        const water = .23 + .18 * Math.sin(u * 11 + phase) + .12 * Math.cos(v * 10 - phase * 2);
-        if (water > .34 && hash(x,y) > .4) grid[y][x] = water > .46 ? ':' : '.';
-      }
-      const cx = Math.floor(cols * (.52 + .06 * Math.sin(phase))), cy = 24;
-      for (let oy = -3; oy <= 3; oy++) for (let ox = -15; ox <= 15; ox++) if ((ox*ox)/(15*15) + (oy*oy)/(3*3) < 1) pset(grid, cx + ox, cy + oy, '@');
-      line(grid, cx + 12, cy, cx + 23, cy - 2, '=');
-      for (let y = cy - 5; y <= cy - 1; y++) pset(grid, cx - 2, y, '#');
-      for (let x = cx - 4; x <= cx + 1; x++) pset(grid, x, cy - 5, '#');
-      for (let x = cx - 8; x <= cx + 8; x += 4) pset(grid, x, cy, 'O');
-      for (let b = 0; b < 18; b++) {
-        const step = ((frame * 2 + b * 7) % frameCount) / frameCount;
-        pset(grid, Math.floor(cx - 6 - step * 16 + Math.sin(step * 8 + b)), Math.floor(cy - 2 - step * 16 + hash(b, 8) * 3), step < .55 ? 'o' : '.');
-      }
-      break;
-    }
-    case 'fractal': {
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        const u = (x - cols / 2) / (cols / 2), v = (y - rows / 2) / (rows / 2);
-        const r = Math.hypot(u, v), a = Math.atan2(v, u);
-        const petals = Math.cos(a * 6 + phase) * .5 + .5, rings = Math.cos(r * 28 - phase * 3) * .5 + .5;
-        const val = Math.exp(-r * 2.2) * (.35 + petals * .65) * (.3 + rings * .7);
-        if (val > .07) grid[y][x] = shades[Math.min(shades.length - 1, Math.floor(val * (shades.length - 1)))];
-      }
-      break;
-    }
-    case 'garden': {
-      addMoon(grid, .72, .18, .07, .10); starField(grid, .997);
-      for (let x = 0; x < cols; x++) {
-        const grass = 34 + Math.floor(3 * Math.sin(x * .24 + phase));
-        for (let y = grass; y < rows; y++) pset(grid, x, y, y === grass ? '/' : x % 2 ? '|' : '!');
-      }
-      for (let f = 0; f < 18; f++) pset(grid, Math.floor((.12 + hash(f,3) * .76 + .02 * Math.sin(phase * 2 + f)) * cols), Math.floor((.34 + hash(f,6) * .38 + .04 * Math.cos(phase * 2 + f * 1.3)) * rows), Math.sin(phase * 4 + f) > 0 ? '*' : '.');
-      for (let s = 0; s < 8; s++) {
-        const base = 20 + s * 10;
-        line(grid, base, 35, base - 1, 31, '|'); pset(grid, base - 2, 31, '('); pset(grid, base, 30, '*'); pset(grid, base + 2, 31, ')');
-      }
-      break;
-    }
-    case 'data': {
-      const chars = '01<>[]{}$#*+=';
-      for (let x = 0; x < cols; x++) {
-        const speed = 1 + Math.floor(hash(x,1) * 3), length = 5 + Math.floor(hash(x,2) * 12), offset = Math.floor(hash(x,3) * frameCount);
-        const head = (frame * speed + offset) % (rows + length) - length;
-        for (let i = 0; i < length; i++) {
-          const y = head - i;
-          if (y >= 0 && y < rows) grid[y][x] = i === 0 ? '@' : i < 3 ? chars[Math.floor(hash(x, y + frame) * chars.length)] : '.';
-        }
-      }
-      break;
-    }
-    case 'canyon': {
-      addSun(grid, .68, .18, .08, .10);
-      const ridges = [[22,'@'], [28,'#'], [33,'%'], [37,'+']];
-      ridges.forEach(([base, ch], idx) => {
-        for (let x = 0; x < cols; x++) {
-          const ridge = Math.floor(base + Math.sin(x * (.026 + idx * .006) + phase) * 3 + Math.cos(x * (.05 + idx * .01) + phase * 1.4) * 2);
-          for (let y = ridge; y < rows; y++) pset(grid, x, y, y === ridge ? ch : (y % 2 ? ch : ':'));
-        }
-      });
-      for (let d = 0; d < 26; d++) pset(grid, Math.floor((hash(d, 3) + .18 * (frame / frameCount)) % 1 * cols), Math.floor((.22 + hash(d, 8) * .45) * rows), '.');
-      break;
-    }
-    case 'fireflies': {
-      for (let x = 0; x < cols; x++) {
-        const top = 34 + Math.floor(4 * Math.sin(x * .21 + phase));
-        for (let y = top; y < rows; y++) pset(grid, x, y, y === top ? '/' : x % 2 ? '|' : '!');
-      }
-      for (let i = 0; i < 22; i++) {
-        const u = .12 + hash(i,1) * .76, v = .26 + hash(i,2) * .48, w = .01 + hash(i,3) * .02, p = hash(i,4) * tau;
-        pset(grid, Math.floor((u + Math.sin(phase + p) * w * 2) * cols), Math.floor((v + Math.cos(phase * 1.7 + p) * w) * rows), Math.sin(phase * 5 + p) > 0 ? '*' : '.');
-      }
-      break;
-    }
-    case 'vinyl': {
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        const u = (x - cols/2) / 28, v = (y - rows/2) / 14, r = Math.hypot(u, v);
-        if (r < 1) {
-          const a = Math.atan2(v, u) + phase;
-          const grooves = .5 + .5 * Math.sin(r * 40 + Math.sin(a * 8) * 2);
-          grid[y][x] = r < .14 ? '@' : r < .3 ? '%' : grooves > .5 ? '=' : '-';
-        }
-      }
-      line(grid, 55, 6, 76, 16, '/'); line(grid, 76, 16, 82, 18, '='); pset(grid, 82, 18, 'o');
-      break;
-    }
-    case 'reef': {
-      for (let x = 0; x < cols; x++) {
-        const floor = 35 + Math.floor(1.8 * Math.sin(x * .18));
-        for (let y = floor; y < rows; y++) pset(grid, x, y, y === floor ? '_' : ':');
-      }
-      for (let c = 0; c < 12; c++) { const x = 6 + c * 8; line(grid, x, 34, x + (c % 2 ? -2 : 2), 28 - (c % 3), '|'); pset(grid, x + 2, 30, '*'); pset(grid, x - 1, 29, '*'); }
-      for (let i = 0; i < 9; i++) {
-        const y = 12 + i * 3, speed = 1 + i % 3, ph = hash(i,2) * tau;
-        const x = Math.floor(((frame * speed + Math.floor(ph * 10)) % (cols + 12)) - 6);
-        pset(grid, x, y, '<'); pset(grid, x + 1, y, '='); pset(grid, x + 2, y, '>');
-      }
-      for (let b = 0; b < 18; b++) pset(grid, Math.floor((.15 + hash(b,9) * .7) * cols), Math.floor(36 - (((frame * 2 + b * 5) % frameCount) / frameCount) * 16), '.');
-      break;
-    }
-    case 'observatory': {
-      starField(grid, .994);
-      for (let x = 28; x <= 82; x++) pset(grid, x, 34, '#');
-      for (let y = 28; y < 34; y++) { pset(grid, 28, y, '#'); pset(grid, 82, y, '#'); }
-      for (let x = -12; x <= 12; x++) for (let y = -6; y <= 0; y++) if ((x*x)/(12*12) + (y*y)/(6*6) < 1) pset(grid, 55 + x, 28 + y, '@');
-      const beamAng = -0.8 + Math.sin(phase) * .55;
-      for (let t = 3; t < 26; t++) pset(grid, Math.floor(55 + Math.cos(beamAng) * t * 2.1), Math.floor(23 + Math.sin(beamAng) * t), t < 10 ? '@' : ':');
-      line(grid, 55, 23, 64, 20, '=');
-      break;
-    }
-    case 'mushroom': {
-      for (let x = 0; x < cols; x++) { const ground = 35 + Math.floor(2 * Math.sin(x * .19)); for (let y = ground; y < rows; y++) pset(grid, x, y, y === ground ? '_' : ':'); }
-      [18, 34, 52, 71, 90].forEach((sx, i) => {
-        const top = 24 + (i % 2) * 2; line(grid, sx, 34, sx, top, '|');
-        for (let ox = -4; ox <= 4; ox++) for (let oy = -2; oy <= 1; oy++) if ((ox*ox)/(4*4) + (oy*oy)/(2*2) < 1) pset(grid, sx + ox, top + oy, '@');
-        pset(grid, sx - 2, top - 1, Math.sin(phase * 4 + i) > 0 ? '*' : '.'); pset(grid, sx + 2, top, Math.sin(phase * 4 + i + 1) > 0 ? '*' : '.');
-      });
-      for (let f = 0; f < 16; f++) pset(grid, Math.floor((.1 + hash(f,2) * .8 + .02 * Math.sin(phase * 2 + f)) * cols), Math.floor((.2 + hash(f,3) * .5 + .04 * Math.cos(phase * 2 + f)) * rows), '.');
-      break;
-    }
-    case 'pagoda': {
-      starField(grid, .996);
-      for (let c = 0; c < 4; c++) {
-        const cy = 8 + c * 6 + Math.floor(Math.sin(phase + c));
-        const cx = Math.floor(((.2 + c * .23 + phase / tau * .08) % 1) * cols);
-        for (let ox = -6; ox <= 6; ox++) if (hash(ox,c) > .25) pset(grid, cx + ox, cy, ox % 2 ? '-' : '.');
-      }
-      const center = 55;
-      for (let tier = 0; tier < 4; tier++) {
-        const y = 32 - tier * 6, w = 20 - tier * 4;
-        line(grid, center - w, y, center + w, y, '#'); line(grid, center - w, y, center - w + 4, y - 2, '#'); line(grid, center + w, y, center + w - 4, y - 2, '#');
-        line(grid, center - 1, y, center - 1, y + 4, '|'); line(grid, center + 1, y, center + 1, y + 4, '|');
-      }
-      line(grid, center, 8, center, 4, '|'); pset(grid, center, 3, '*'); for (let x = 40; x <= 70; x++) pset(grid, x, 38, '_');
-      break;
-    }
-    case 'comet': {
-      starField(grid, .994);
-      const step = frame / frameCount, hx = Math.floor((.05 + step * .9) * cols), hy = Math.floor((.16 + step * .55) * rows);
-      pset(grid, hx, hy, '@'); for (let t = 1; t < 30; t++) { const x = hx - t * 2, y = hy - Math.floor(t * .8); if (x >= 0 && y >= 0) pset(grid, x, y, t < 8 ? '%' : t < 16 ? '*' : '.'); }
-      break;
-    }
-    case 'library': {
-      for (let x = 10; x <= 100; x += 18) {
-        for (let y = 8; y <= 32; y++) { pset(grid, x, y, '|'); pset(grid, x + 12, y, '|'); if (y === 8 || y === 20 || y === 32) for (let xx = x; xx <= x + 12; xx++) pset(grid, xx, y, '#'); }
-        for (let yy = 10; yy < 19; yy++) for (let xx = x + 2; xx < x + 11; xx += 2) pset(grid, xx, yy, yy % 2 ? '|' : '!');
-        for (let yy = 22; yy < 31; yy++) for (let xx = x + 2; xx < x + 11; xx += 2) pset(grid, xx, yy, yy % 2 ? '!' : '|');
-      }
-      for (let xx = 38; xx <= 72; xx++) pset(grid, xx, 36, '_'); line(grid, 55, 36, 55, 30, '|'); line(grid, 55, 30, 60, 28, '/');
-      for (let oy = -2; oy <= 2; oy++) for (let ox = -5; ox <= 5; ox++) if ((ox*ox)/25 + (oy*oy)/4 < 1) pset(grid, 66 + ox, 26 + oy, '@');
-      for (let d = 0; d < 20; d++) pset(grid, Math.floor((.35 + hash(d,2) * .28 + .02 * Math.sin(phase + d)) * cols), Math.floor((.18 + hash(d,7) * .3 + .03 * Math.cos(phase * 2 + d)) * rows), '.');
-      break;
-    }
-    case 'piano': {
-      for (let x = 8; x < cols - 8; x += 4) {
-        for (let y = 28; y < rows; y++) pset(grid, x, y, '|');
-        for (let xx = x + 1; xx < x + 4 && xx < cols - 8; xx++) for (let y = 28; y < rows; y++) pset(grid, xx, y, '_');
-        if (((x / 4) | 0) % 7 !== 2 && ((x / 4) | 0) % 7 !== 6) for (let xx = x + 2; xx < x + 4; xx++) for (let y = 28; y < 35; y++) pset(grid, xx, y, '#');
-      }
-      for (let i = 0; i < 14; i++) {
-        const x = Math.floor((.1 + hash(i,1) * .8 + .02 * Math.sin(phase + hash(i,2) * tau)) * cols);
-        const y = Math.floor((.15 + ((frame * (1 + i % 3) + hash(i,2) * tau * 10) % frameCount) / frameCount * .55) * rows);
-        pset(grid, x, y, 'o'); pset(grid, x, y - 1, '|'); pset(grid, x + 1, y - 2, ')');
-      }
-      break;
-    }
-    case 'portal': {
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        const u = (x - cols/2) / 18, v = (y - rows/2) / 10, r = Math.hypot(u, v);
-        const ring = Math.abs(r - (.9 + .06 * Math.sin(phase * 2))) < .09;
-        const inner = r < .75 ? .35 + .3 * Math.sin(r * 22 - phase * 4) : 0;
-        if (ring) grid[y][x] = '@'; else if (inner > .35) grid[y][x] = inner > .5 ? '%' : ':';
-      }
-      for (let s = 0; s < 26; s++) { const x = Math.floor((.15 + hash(s,2) * .7) * cols), y = Math.floor((.15 + hash(s,5) * .65) * rows); if (hash(x+s, y+frame) > .985) pset(grid, x, y, '.'); }
-      break;
-    }
-    case 'saturn': {
-      starField(grid, .994);
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        const u = (x - cols/2) / 18, v = (y - rows/2) / 9, r = Math.hypot(u, v);
-        const ring = Math.abs((v + u * .16) - 0) < .18 && Math.abs(u) < 1.8;
-        if (ring) pset(grid, x, y, '=');
-        if (r < 1) pset(grid, x, y, r < .2 ? '@' : '%');
-      }
-      break;
-    }
-    case 'koi': {
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        if (.36 + .15 * Math.sin(x * .10 + phase) + .1 * Math.cos(y * .18 - phase) > .5 && hash(x,y) > .4) grid[y][x] = '.';
-      }
-      for (let i = 0; i < 6; i++) {
-        const cx = Math.floor(((frame * (1 + i % 2) * .015 + .1 + i * .14) % 1) * cols);
-        const cy = Math.floor((.25 + .1 * i + .03 * Math.sin(phase * 2 + i)) * rows);
-        pset(grid, cx, cy, '<'); pset(grid, cx + 1, cy, '='); pset(grid, cx + 2, cy, '>');
-      }
-      break;
-    }
-    case 'tempest': {
-      for (let x = 0; x < cols; x++) {
-        const seed = hash(x, 4), speed = 1 + Math.floor(seed * 3), offset = (frame * speed + Math.floor(seed * frameCount)) % (rows + 12) - 6;
-        for (let y = 0; y < rows; y++) if (((y + offset) % 10) < 2) pset(grid, x, y, y % 3 === 0 ? '|' : '.');
-      }
-      fillMountain(grid, 30, 10, 100, '#', '#');
-      if (frame % 24 < 2) { line(grid, 72, 8, 58, 20, '*'); line(grid, 58, 20, 66, 25, '*'); }
-      break;
-    }
-    case 'torii': {
-      addMoon(grid, .74, .18, .08, .11); for (let x = 0; x < cols; x++) pset(grid, x, 37, '~');
-      line(grid, 42, 34, 42, 22, '#'); line(grid, 68, 34, 68, 22, '#');
-      line(grid, 36, 22, 74, 22, '#'); line(grid, 39, 19, 71, 19, '#');
-      for (let x = 40; x <= 70; x++) pset(grid, x, 16 + Math.floor(Math.sin(x * .2 + phase) * 0.8), '.');
-      break;
-    }
-    case 'clockwork': {
-      const ax = 42, ay = 22, bx = 68, by = 22;
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        const ra = Math.hypot((x-ax)/10, (y-ay)/6), rb = Math.hypot((x-bx)/12, (y-by)/7);
-        if (Math.abs(ra - 1) < .1 || Math.abs(rb - 1) < .1) pset(grid, x, y, '#');
-      }
-      for (let t = 0; t < 8; t++) { pset(grid, Math.floor(ax + Math.cos(phase + t * tau / 8) * 8), Math.floor(ay + Math.sin(phase + t * tau / 8) * 5), '@'); pset(grid, Math.floor(bx + Math.cos(-phase + t * tau / 8) * 10), Math.floor(by + Math.sin(-phase + t * tau / 8) * 6), '%'); }
-      line(grid, 50, 22, 60, 22, '=');
-      break;
-    }
-    case 'waterfall': {
-      for (let x = 0; x < cols; x++) {
-        const left = x < 38 || x > 72;
-        if (left) { const top = 26 + Math.floor(4 * Math.sin(x * .17)); for (let y = top; y < rows; y++) pset(grid, x, y, y === top ? '#' : ':'); }
-        else for (let y = 12; y < rows; y++) if (((y + frame) % 2) === 0) pset(grid, x, y, '|');
-      }
-      for (let x = 0; x < cols; x++) pset(grid, x, 11, x > 36 && x < 74 ? '_' : '#');
-      break;
-    }
-    case 'butterfly': {
-      const cx = 55, cy = 20; for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        const dx = x - cx, dy = y - cy, wing = Math.sin(phase) * .25 + .75;
-        const left = ((dx + 10) * (dx + 10)) / (80 * wing) + (dy * dy) / 25 < 1 && dx < 0;
-        const right = ((dx - 10) * (dx - 10)) / (80 * wing) + (dy * dy) / 25 < 1 && dx > 0;
-        if (left || right) pset(grid, x, y, '@');
-      }
-      line(grid, cx, cy - 4, cx, cy + 6, '|'); pset(grid, cx - 1, cy - 5, '/'); pset(grid, cx + 1, cy - 5, '\\');
-      break;
-    }
-    case 'metropolis': {
-      addMoon(grid, .76, .16, .07, .10);
-      for (let b = 0; b < 12; b++) {
-        const x0 = 4 + b * 9, h = 10 + (b % 5) * 4;
-        for (let x = x0; x < x0 + 7; x++) for (let y = rows - h; y < rows; y++) pset(grid, x, y, '#');
-        for (let x = x0 + 1; x < x0 + 6; x += 2) for (let y = rows - h + 1; y < rows - 1; y += 2) pset(grid, x, y, (frame + x + y) % 4 === 0 ? '@' : '.');
-      }
-      break;
-    }
-    case 'crystal': {
-      for (let x = 0; x < cols; x++) for (let y = 34; y < rows; y++) pset(grid, x, y, y === 34 ? '_' : ':');
-      [18, 36, 55, 74, 92].forEach((cx, i) => { line(grid, cx, 34, cx - 4, 22 + i % 3, '/'); line(grid, cx, 34, cx + 4, 22 + i % 3, '\\'); line(grid, cx - 4, 22 + i % 3, cx, 14 + i % 2, '/'); line(grid, cx + 4, 22 + i % 3, cx, 14 + i % 2, '\\'); });
-      for (let i = 0; i < 20; i++) pset(grid, Math.floor((.15 + hash(i,3) * .7) * cols), Math.floor((.15 + hash(i,4) * .45) * rows), Math.sin(phase * 4 + i) > 0 ? '*' : '.');
-      break;
-    }
-    case 'train': {
-      addMoon(grid, .78, .16, .06, .09); line(grid, 0, 34, cols - 1, 34, '=');
-      for (let s = 0; s < cols; s += 6) { line(grid, s, 34, s + 3, 22, '/'); }
-      const tx = Math.floor((frame / frameCount) * (cols + 20)) - 20;
-      for (let x = tx; x < tx + 22; x++) for (let y = 28; y < 33; y++) pset(grid, x, y, '#');
-      for (let x = tx + 2; x < tx + 18; x += 4) pset(grid, x, 30, '@');
-      break;
-    }
-    default: break;
-  }
-  frames.push(grid.map(r => r.join('')).join('\n'));
-}
-let index = 0;
-scene.textContent = frames[0];
-setInterval(() => {
-  index = (index + 1) % frames.length;
-  scene.textContent = frames[index];
-}, 100);
-</script>
-    </body>
-    </html>
+</script></body></html>
