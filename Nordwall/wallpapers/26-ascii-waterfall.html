@@ -1,84 +1,152 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ASCII / Waterfall</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 46%, #123d36, #0a2024 54%, #040b13 100%); font-family: Consolas, 'Courier New', monospace; }
-    main { text-align: center; }
-    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
-      background: linear-gradient(180deg, #d4fff0 0%, #6bc6c7 54%, #396c78 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
-    h1 { margin: min(2.6vh, 25px) 0 0; color: #d4fff0; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
-  </style>
-</head>
-<body>
-  <main>
-    <pre id="scene" aria-label="A waterfall descending between rocky cliffs"></pre>
-    <h1>ASCII / WATERFALL</h1>
-  </main>
-  <script>
-    'use strict';
-    const scene = document.getElementById('scene');
-    const cols = 111, rows = 43, frameCount = 96, delay = 100;
-    const {sin,cos,abs,exp,hypot,atan2,floor,min,max,sqrt,PI} = Math;
-    const TAU = PI * 2, glyphs = '  .,:-~=+*#%@';
-    function hash(x,y) { const n=sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
-    function star(x,y,p) { const h=hash(x,y); return h>.986 ? .26+.28*(.5+.5*sin(p*2+h*91)) : h>.978?.17:0; }
-    function sample(x,y,p) {
-      const u=x/(cols-1),v=y/(rows-1);
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ASCII / Waterfall</title><style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 45%,#204c42,#071c20 76%);font-family:Consolas,"Courier New",monospace}main{display:flex;flex-direction:column;align-items:center;gap:min(2.5vh,22px)}canvas{display:block;width:min(93vw,calc(84vh * 1.46424),1500px);height:auto;max-height:84vh;object-fit:contain}h1{margin:0;color:#e2e6a6;font-size:min(1.65vw,2.4vh,24px);font-weight:400;letter-spacing:.48em;opacity:.84;text-align:center}
+</style></head><body><main><canvas id="scene" role="img" aria-label="Animated ASCII waterfall"></canvas><h1>ASCII / WATERFALL</h1></main><script>const T={"slug": "tropical-gorge", "name": "Tropical Gorge", "bg": "#071c20", "halo": "#204c42", "sky": "#7b9e7b", "far": "#376659", "rock": "#577e64", "shade": "#29483e", "green": "#9ab86a", "water": "#80caca", "foam": "#e8f9dc", "pool": "#418c8c", "light": "#e2e6a6", "mode": "tropical", "falls": [[48, 11, 37, 5, 9, 3], [76, 8, 37, 10, 17, -2], [105, 16, 37, 5, 8, -3]], "ground": 40};
 
-      const center=.51+.018*sin(v*7), width=.10+.038*sin(v*4);
-      const bank=.19+.045*sin(u*21)+.035*cos(u*46);
-      let q=0;
-      if(v>bank&&v<.76){
-        q=.12+.18*hash(floor(x/2),floor(y/2))+.09*sin(u*73+v*34);
-        if(abs(u-center)<width && v>.23){
-          const f=.5+.5*sin(u*114+2*sin(v*16)-p*2);
-          const streak=.5+.5*cos(v*67-p*4+u*32);
-          q=.36+.35*f+.19*streak;
-          if(abs(u-center)>width*.87)q*=.7;
-        }
-      }else if(v>=.76){
-        q=.12+.17*max(0,sin(u*35+v*75-p*2));
-        const d=hypot((u-center)*1.42,(v-.77)*2);
-        q=max(q,.54*exp(-d*7)*(.5+.5*cos(d*75-p*3)));
-      }else q=star(x,y,p)*.35;
-      const mist=exp(-((((u-.51)/.25)**2+((v-.75)/.065)**2)));
-      q=max(q,.32*mist*(.5+.5*sin(u*52+v*31+p)));
-      return q;
-
-    }
-    function render(frame) {
-      const p=frame*TAU/frameCount, lines=[];
-      for(let y=0;y<rows;y++) {
-        let line='';
-        for(let x=0;x<cols;x++) {
-          const value=sample(x,y,p);
-          line+=glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
-        }
-        lines.push(line);
-      }
-      return lines.join('\n');
-    }
-    // Cache frames once; playback only updates a single text node.
-    const frames=Array.from({length:frameCount},(_,i)=>render(i));
-    let index=0, timer=null;
-    scene.textContent=frames[0];
-    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-    function syncPlayback() {
-      if(timer!==null) { clearInterval(timer); timer=null; }
-      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
-        index=(index+1)%frameCount;
-        scene.textContent=frames[index];
-      },delay);
-    }
-    document.addEventListener('visibilitychange',syncPlayback);
-    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
-    syncPlayback();
-  </script>
-</body>
-</html>
+'use strict';
+const W=151,H=55,N=144,DELAY=85,TAU=Math.PI*2;
+const {sin,cos,abs,exp,sqrt,floor,round,min,max,PI}=Math;
+const canvas=document.getElementById('scene'), ctx=canvas.getContext('2d',{alpha:false});
+const CW=8,CH=15; canvas.width=W*CW;canvas.height=H*CH;
+const colors=[T.sky,T.far,T.rock,T.shade,T.green,T.water,T.foam,T.pool,T.light];
+const shade=' .,:;-=+*#%@';
+const clamp=(x,a,b)=>max(a,min(b,x));
+function hash(x,y){let n=sin(x*127.1+y*311.7+17.3)*43758.5453;return n-floor(n)}
+function mod(x,n){return ((x%n)+n)%n}
+const noise=new Float32Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)noise[y*W+x]=hash(x,y);
+const base=Array.from({length:H},()=>Array(W).fill(null));
+const wet=[];
+function put(x,y,ch,c){x=round(x);y=round(y);if(x>=0&&x<W&&y>=0&&y<H)base[y][x]=[ch,c]}
+function glyph(v){return shade[clamp(floor(v*shade.length),1,shade.length-1)]}
+function ridge(x,offset){return offset+3.4*sin(x*.061+1.5)+2.3*cos(x*.124+.7)+1.4*sin(x*.31)}
+function naturalRoof(x){
+ if(T.mode==='alpine')return 18+4*sin(x*.059)+3*cos(x*.12)+2*sin(x*.24);
+ if(T.mode==='forest')return 20+3*sin(x*.08)+2*cos(x*.21)-5*exp(-(((x-67)/22)**2));
+ if(T.mode==='tropical')return 17+4*sin(x*.083)+2.8*cos(x*.14);
+ if(T.mode==='ice')return 17+4*sin(x*.073)+2*cos(x*.18);
+ return 21+4*sin(x*.058)+2*cos(x*.13);
+}
+function roof(x){
+ let r=naturalRoof(x);
+ for(const [cx,top,bot,w0,w1,bend] of T.falls){
+  const d=abs(x-cx);const plateau=top-1+max(0,d-w0-5)*.30+1.2*sin(x*.26);
+  r=min(r,plateau);
+ }
+ return r;
+}
+function fallAt(x,y){
+ for(let i=0;i<T.falls.length;i++){
+  const [cx,top,bot,w0,w1,bend]=T.falls[i]; if(y<top||y>bot)continue;
+  const z=(y-top)/(bot-top), mid=cx+bend*z+1.2*sin(z*5+i), w=w0+(w1-w0)*z*z;
+  const d=abs(x-mid)/w;
+  if(d<1)return [i,z,d,x-mid];
+ }
+ return null;
+}
+function tree(cx,b,h,col,pine){
+ for(let y=b-h;y<=b;y++){
+  let z=(y-(b-h))/h, w=pine?max(.7,z*h*.28*(.68+.32*cos(z*18)**2)):h*.23*sqrt(max(0,1-((z-.38)/.55)**2));
+  for(let x=round(cx-w);x<=cx+w;x++) if(hash(x+cx,y)>.17&&y<b-2)put(x,y,hash(x,y)>.63?'*':'+',col);
+  if(z>.30)put(cx,y,'|',col);
+ }
+}
+// Distant ridges, rock striations and wet ravine walls.
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+ const n=noise[y*W+x], r=roof(x), r2=ridge(x,16);
+ if(y>r2&&y<r&&y<T.ground){put(x,y,n>.6?':':'.',1);}
+ if(y>=r&&y<T.ground){
+  const strata=.5+.5*sin(y*1.55+x*.16+2*sin(x*.19));
+  const cracks=abs(sin(x*.34+y*.12+sin(y*.47)*1.7));
+  let v=.18+.26*n+.16*strata+.14*(1-cracks);
+  let c=n>.84?2:3;
+  if(T.mode==='ice'&&(y<r+3||strata>.84)){c=2;v+=.15;}
+  if((T.mode==='forest'||T.mode==='tropical')&&(y<r+4||sin(x*.23+y*.21)>.8)){c=4;v+=.14;}
+  if(y<r+1){v=.73;c=T.mode==='ice'?8:2;}
+  put(x,y,glyph(v),c);
+ }
+ if(y>=T.ground){const bank=abs(x-77)>56+(y-T.ground)*.8; if(bank)put(x,y,glyph(.22+.35*n),T.mode==='ice'?2:4);}
+}
+// Distinct foreground vegetation and terrain.
+if(T.mode==='alpine'||T.mode==='forest'||T.mode==='moon'){
+ for(let i=0;i<17;i++){
+  const x=5+i*8+floor(hash(i,2)*5);if(T.falls.some(f=>abs(x-f[0])<f[4]+6))continue;
+  const b=round(roof(x))+3,h=5+floor(hash(i,5)*9);tree(x,b,h,T.mode==='moon'?1:4,true);
+ }
+ for(const [x,b,h] of [[9,47,15],[20,48,11],[135,48,13],[146,47,17]])tree(x,b,h,4,true);
+}
+if(T.mode==='tropical'){
+ for(const [x,b,h] of [[7,45,16],[18,39,12],[129,42,15],[144,46,17]]){
+  for(let y=0;y<h;y++)put(x+sin(y*.16)*2,b-y,'|',4);
+  for(let a=0;a<7;a++)for(let d=0;d<13;d++)put(x+sin(a*1.1)*d,b-h+cos(a*1.1)*d*.35+d*d*.024,d%2?'~':'+',4);
+ }
+ for(let x=0;x<W;x+=4)if(!T.falls.some(f=>abs(x-f[0])<f[4]+3))tree(x,round(roof(x))+3,5+floor(hash(x,5)*5),4,false);
+}
+if(T.mode==='ice')for(let x=4;x<W-4;x+=3){if(abs(x-77)<17)continue;let r=round(roof(x))+3;for(let j=0;j<2+floor(hash(x,8)*6);j++)put(x,r+j,j===0?'#':'|',8);}
+// Sky details (moon or snow-capped distant peaks).
+if(T.mode==='moon'||T.mode==='ice'){
+ const mx=T.mode==='moon'?35:116,my=8,rx=8,ry=4.5;
+ for(let y=0;y<18;y++)for(let x=0;x<W;x++){let d=((x-mx)/rx)**2+((y-my)/ry)**2;if(d<1&&!base[y][x])put(x,y,glyph(.56+.32*noise[y*W+x]),8);}
+}
+const stars=[];for(let y=0;y<20;y++)for(let x=0;x<W;x++)if(!base[y][x]&&noise[y*W+x]>.984)stars.push([x,y,noise[y*W+x]]);
+// Water masks are calculated once; no rock is drawn through the cascade.
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+ const f=fallAt(x,y);
+ if(f){base[y][x]=null;wet.push({x,y,f});continue}
+ // Pool: progressively wider toward the viewer, with rocky banks at edges.
+ if(y>=T.ground-2&&abs(x-77)<43+(y-T.ground+2)*1.65){base[y][x]=null;wet.push({x,y,pool:true});}
+}
+// Pre-render all glyphs into a compact atlas, then cache the static landscape.
+const chars=Array.from(new Set(' .,:;-=+*#%@|/\\~_oO'));
+const atlas=document.createElement('canvas');atlas.width=chars.length*CW;atlas.height=colors.length*CH;
+const ac=atlas.getContext('2d');ac.font='13px Consolas, "Courier New", monospace';ac.textBaseline='middle';ac.textAlign='center';
+for(let c=0;c<colors.length;c++){ac.fillStyle=colors[c];for(let j=0;j<chars.length;j++)ac.fillText(chars[j],j*CW+CW/2,c*CH+CH/2+.4)}
+function stamp(c,x,y,ch,col){const j=chars.indexOf(ch);if(j<0||ch===' '||x<0||x>=W||y<0||y>=H)return;c.drawImage(atlas,j*CW,col*CH,CW,CH,x*CW,y*CH,CW,CH)}
+const still=document.createElement('canvas');still.width=canvas.width;still.height=canvas.height;const sc=still.getContext('2d');
+const bg=sc.createRadialGradient(W*CW*.5,H*CH*.45,0,W*CW*.5,H*CH*.45,W*CW*.62);bg.addColorStop(0,T.halo);bg.addColorStop(1,T.bg);sc.fillStyle=bg;sc.fillRect(0,0,still.width,still.height);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const v=base[y][x];if(v)stamp(sc,x,y,v[0],v[1]);}
+function render(frame){
+ const p=TAU*mod(frame,N)/N;
+ ctx.drawImage(still,0,0);
+ for(const [x,y,h] of stars)stamp(ctx,x,y,sin(p+h*300)>.55?'+':'.',0);
+ for(const cell of wet){
+  const {x,y,f}=cell,n=noise[y*W+x];
+  if(f){
+   const [i,z,d,dx]=f;
+   // Integer temporal harmonics give a periodic downward travelling flow.
+   const streak=.5+.5*sin(z*37-p*5+sin(dx*.7+i)*1.8);
+   const filament=.5+.5*cos(dx*1.7+z*6+sin(p+i)*.7);
+   const sheet=(1-d*.28)*(.57+.24*streak+.17*filament+.10*n);
+   const ch=sheet>.86?'@':sheet>.75?'#':sheet>.64?'%':sheet>.53?'|':':';
+   stamp(ctx,x,y,ch,sheet>.73?6:5);
+  }else{
+   const yy=y-T.ground+2;
+   const wave=.5+.5*sin(x*.32+yy*1.4-p*3+sin(yy*.6));
+   const reflect=T.falls.reduce((v,a)=>max(v,exp(-(((x-a[0]-a[5])/ (a[4]+yy*.8+1))**2))),0);
+   const intensity=.2+.35*wave+.22*n+.19*reflect;
+   if(intensity>.38)stamp(ctx,x,y,intensity>.75?'=':intensity>.57?'~':'.',reflect>.55&&wave>.62?5:7);
+  }
+ }
+ // Spray rises briefly from each impact, fades before wrapping. Ripple ellipses expand outward.
+ for(let k=0;k<T.falls.length;k++){
+  const [cx,top,bot,w0,w1,bend]=T.falls[k];const px=cx+bend;
+  for(let j=0;j<54;j++){
+   const t=mod(frame/N*(1+j%2)+hash(j,k+17),1), dir=hash(j,k+23)*2-1;
+   if(t<.035||t>.94)continue;
+   const x=round(px+dir*(w1*.5+t*(w1+10))),y=round(bot-4.8*sin(PI*t)*(.4+hash(j,5)*.8)+t*2);
+   stamp(ctx,x,y,t<.4?'*':t<.72?':':'.',t<.5?6:5);
+  }
+  for(let j=0;j<3;j++){
+   const t=mod(frame/N*2+j/3,1);if(t<.07||t>.93)continue;const rx=3+t*(w1+13),ry=1+t*3;
+   for(let a=0;a<36;a++){const ang=TAU*a/36;let x=round(px+rx*cos(ang)),y=round(bot+2+ry*sin(ang));if(y>=T.ground-2)stamp(ctx,x,y,t<.5?'~':'.',7);}
+  }
+ }
+ if(T.mode==='ice')for(let j=0;j<42;j++){
+  const t=mod(frame/N*(1+j%2)+hash(j,31),1),y=floor(t*H),x=floor(mod(hash(j,32)*W+4*sin(p+ j),W));stamp(ctx,x,y,j%5?' .'.trim():'*',8);
+ }
+ if(T.mode==='forest'||T.mode==='moon')for(let j=0;j<19;j++){
+  const x=round(8+hash(j,33)*(W-16)+3*sin(p+j)),y=round(12+hash(j,34)*29+2*cos(p*2+j));if(sin(p*2+j)>.15)stamp(ctx,x,y,'.',8);
+ }
+}
+let index=0,timer=null;const motion=matchMedia('(prefers-reduced-motion: reduce)');
+function sync(){if(timer!==null){clearInterval(timer);timer=null}if(!document.hidden&&!motion.matches)timer=setInterval(()=>{index=(index+1)%N;render(index)},DELAY)}
+render(0);document.addEventListener('visibilitychange',sync);motion.addEventListener('change',sync);sync();
+</script></body></html>
