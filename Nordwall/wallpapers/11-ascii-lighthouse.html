@@ -1,86 +1,195 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ASCII / Lighthouse</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-    body { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 48%, #102d3c, #07131f 53%, #02070e 100%); font-family: Consolas, 'Courier New', monospace; }
-    main { text-align: center; }
-    pre { margin: 0; font-size: min(1.25vw, 1.79vh, 19px); line-height: 1.10; letter-spacing: .012em; font-weight: 400;
-      background: linear-gradient(180deg, #e2f6ef 0%, #68b4c2 54%, #306078 100%); color: transparent; -webkit-background-clip: text; background-clip: text; }
-    h1 { margin: min(2.6vh, 25px) 0 0; color: #e2f6ef; opacity: .78; font-size: min(1.5vw, 2.3vh, 24px); font-weight: 400; letter-spacing: .48em; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASCII / Lighthouse</title>
+<!-- Lighthouse variant 3: Amber Island -->
+<style>
+:root{color-scheme:dark} *{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{display:grid;place-items:center;background:radial-gradient(ellipse at 24% 54%,#493040 0%,#251e35 37%,#111522 75%,#080b13 100%);font-family:Consolas,'Courier New',monospace}
+main{text-align:center;max-width:100%}
+.scene{display:grid;place-items:center;isolation:isolate}
+pre{grid-area:1/1;margin:0;font:400 min(1.05vw,1.68vh,22px)/1.05 Consolas,'Courier New',monospace;letter-spacing:.012em;white-space:pre;pointer-events:none}
+pre:nth-child(1){color:#a28aa7;}
+pre:nth-child(2){color:#a99bb8;}
+pre:nth-child(3){color:#836b86;}
+pre:nth-child(4){color:#e6c9b7;}
+pre:nth-child(5){color:#ffc47e;}
+h1{margin:min(2.3vh,24px) 0 0;font-size:min(1.5vw,2.2vh,24px);font-weight:400;letter-spacing:.48em;color:#dec3bb;opacity:.84}
+</style>
 </head>
 <body>
-  <main>
-    <pre id="scene" aria-label="A lighthouse sweeping its beam over a dark sea"></pre>
-    <h1>ASCII / LIGHTHOUSE</h1>
-  </main>
-  <script>
-    'use strict';
-    const scene = document.getElementById('scene');
-    const cols = 111, rows = 43, frameCount = 96, delay = 100;
-    const {sin,cos,abs,exp,hypot,atan2,floor,min,max} = Math;
-    const TAU = Math.PI * 2, glyphs = '  .,:-~=+*#%@';
-    function hash(x,y) { const n = sin(x*127.1+y*311.7)*43758.5453; return n-floor(n); }
-    function sample(x,y,p) {
-      const u=x/(cols-1), v=y/(rows-1);
-      const sea=.72+.013*sin(u*18+p*2);
-      const land=.80-.07*exp(-(((u-.68)/.19)**2))+.015*sin(u*35);
-      const towerX=.66, base=.76, top=.34;
-      const beamY=.30+.10*sin(p);
-      const ray=u-towerX;
-      let val=0;
-      if(v<sea){
-        const star=hash(x,y); if(star>.986) val=.23+.26*(.5+.5*sin(p*2+star*29));
-        const d=abs(v-(.34+ray*.32*sin(p)));
-        const extent=.32*(.55+.45*cos(p));
-        if(abs(ray)<extent&&d<.015+abs(ray)*.16) val=max(val,.32*(1-d/(.015+abs(ray)*.16))*(1-abs(ray)/extent));
-        if(v>.48&&v<.56) val=max(val,.08*(.5+.5*sin(u*38+p))*(.5+.5*sin(v*130)));
-      }else{
-        const w=sin(u*59+v*39-p*3)+.6*sin(u*20-v*65+p*2);
-        val=.12+.22*max(0,w/1.6)+.16*exp(-(((u-towerX)/.10)**2))*(.5+.5*cos(v*95-p*4));
-      }
-      if(v>land&&u>.48) val=.30+.17*hash(x,y);
-      if(v>=top+.055&&v<=base&&abs(u-towerX)<.022+.018*(v-top)/(base-top)){
-        val=.62+.16*cos(v*75)+.14*(1-(u-towerX)/.04); if(abs(u-towerX)<.006&&v>.64&&v<.72) val=.12;
-      }
-      if(v>.30&&v<.39&&abs(u-towerX)<.045) val=v<.325?.65:.98;
-      if(v>.265&&v<=.30&&abs(u-towerX)<(.30-v)*1.5) val=.74;
-      return val;
+<main><div class="scene" role="img" aria-label="Animated ASCII lighthouse: Amber Island"><pre aria-hidden="true"></pre><pre aria-hidden="true"></pre><pre aria-hidden="true"></pre><pre aria-hidden="true"></pre><pre aria-hidden="true"></pre></div><h1>ASCII / LIGHTHOUSE</h1></main>
+<script>
+const C={"slug": "amber-island", "name": "Amber Island", "x": 0.52, "base": 0.73, "top": 0.29, "horizon": 0.6, "kind": "island", "moon": [0.23, 0.37, 0.12], "bg": "radial-gradient(ellipse at 24% 54%,#493040 0%,#251e35 37%,#111522 75%,#080b13 100%)", "sky": "#a28aa7", "sea": "#a99bb8", "rock": "#836b86", "tower": "#e6c9b7", "light": "#ffc47e", "title": "#dec3bb"};
+
+'use strict';
+const cols=139, rows=49, frameCount=120, delay=90;
+const {sin,cos,abs,exp,sqrt,hypot,floor,min,max,PI}=Math, TAU=PI*2;
+const glyphs=' .,:;-=+*#%@';
+const layers=[...document.querySelectorAll('pre')];
+const frames=[];
+const clamp=(x,a=0,b=1)=>max(a,min(b,x));
+const bell=(x)=>exp(-x*x);
+function hash(x,y){const n=sin(x*127.1+y*311.7+43.71)*43758.5453;return n-floor(n);}
+function fract(x){return x-floor(x);}
+const is=C.kind, tx=C.x, base=C.base, towerTop=C.top, H=C.horizon, lamp=towerTop+.047;
+const starMap=Array.from({length:rows},(_,y)=>Array.from({length:cols},(_,x)=>hash(x,y)));
+function cliff(u){
+  if(is==='cliff') return .99-.30*clamp((u-.49)/.19)+.027*sin(u*25)+.016*sin(u*73)+.01*sin(u*119);
+  if(is==='storm') return .67+.30*clamp((u-.32)/.27)+.027*sin(u*31)+.016*cos(u*83);
+  if(is==='island') return .99-.29*bell((u-.52)/.155)+.013*sin(u*67)+.008*cos(u*113);
+  if(is==='harbor') return u>.61?.76+.012*sin(u*51):1.05;
+  return .98-.29*bell((u-.25)/.21)+.018*sin(u*42)+.014*sin(u*89);
+}
+function render(f){
+ const p=TAU*f/frameCount;
+ const grid=Array.from({length:5},()=>Array.from({length:rows},()=>Array(cols).fill(' ')));
+ function put(x,y,k,val){
+   if(typeof val==='number')val=glyphs[min(glyphs.length-1,floor(clamp(val)*glyphs.length))];
+   if(val===' ')return;
+   for(let i=0;i<5;i++)grid[i][y][x]=' ';
+   grid[k][y][x]=val;
+ }
+ const swing=cos(p), tilt=.035+.12*sin(p);
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+  const u=x/(cols-1),v=y/(rows-1),n=starMap[y][x],dx=u-tx;
+  const ridge=cliff(u);
+  if(v<H){
+   // Sky: fixed stars, layered moving clouds, optional lunar/solar disk.
+   if(n>.987 && is!=='storm' && is!=='harbor')put(x,y,0,n>.997?(sin(p*2+n*75)>.0?'*':'+'):'.');
+   if(C.moon){
+    const [mx,my,r]=C.moon,d=hypot((u-mx)*1.62,v-my)/r;
+    if(d<1){let z=.72+.19*sin(v*48+u*29)+.1*n;
+     if(is==='island')z=.69+.24*cos((v-my)*20);else z-=.17*bell((u-mx+.018)/.021)*bell((v-my-.018)/.039);
+     put(x,y,is==='island'?4:0,z);
+    }else if(d<1.45&&n>.62)put(x,y,0,.15*(1.45-d)/.45);
+   }
+   if(is==='polar'){
+     for(let b=0;b<3;b++){
+      const curve=.20+b*.065+.06*sin(u*8+p+b*.8)+.032*cos(u*17-p*2+b);
+      const width=.034+.013*sin(u*13+p+b);
+      const z=bell((v-curve)/width)*(.36+.22*cos(u*47+p+b))*bell((u-.57)/.52);
+      if(z>.15)put(x,y,0,z);
+     }
+   }else{
+     for(let b=0;b<3;b++){
+      const center=.18+b*.145+.025*sin(u*10+p+b)+.02*cos(u*22-p*2);
+      const wisps=.5+.5*sin(u*19+p+b*2)*cos(u*11-p);
+      let z=bell((v-center)/(.027+(is==='storm'?.025:0)))*wisps;
+      z*=is==='storm'?.53:is==='harbor'?.36:.20;
+      if(z>.12)put(x,y,0,z*(.72+.28*n));
+     }
+   }
+   if(is==='harbor'){
+     const distant=.59+.015*sin(u*30)+.01*cos(u*57);
+     if(v>distant&&v<H && u<.64)put(x,y,2,.25+.15*n);
+     // distant harbor lights
+     if(y===floor(H*(rows-1))-1&&x%9===2&&u<.64)put(x,y,4,'.');
+   }
+   // The visible half of a continuously rotating beam fades at reversal.
+   const facing=dx*swing>0?abs(swing):0;
+   const distance=abs(dx);
+   const width=.016+distance*(is==='harbor'?.19:.13);
+   const rayDist=abs(v-(lamp+distance*tilt));
+   if(facing>.02&&rayDist<width&&distance>.018){
+     const z=facing*(1-rayDist/width)*(.85-.40*distance)*(is==='harbor'?1.08:.96);
+     if(z>.12)put(x,y,4,z);
+   }
+  }else{
+   // Perspective: small distant ripples, broad foreground swells.
+   const depth=(v-H)/(1-H),q=sqrt(depth+.025);
+   const swell=sin(u*38+q*34-p*3)+.58*sin(u*85-q*31+p*2)+.35*cos(u*17+q*63-p);
+   const crest=cos(q*(is==='storm'?32:48)+u*(is==='storm'?13:7)+1.2*sin(u*11+p)-p*3);
+   let z=.08+.20*clamp((swell+.5)/2)+.15*clamp((crest-.55)*2.4);
+   if(is==='storm')z+=.26*clamp((crest-.67)*3.1)*(.45+.55*depth);
+   if(n<.15)z*=.56;
+   put(x,y,1,z);
+   const reflectX=is==='island'?C.moon[0]:tx;
+   const shimmer=bell((u-reflectX-.015*sin(q*19+p*2))/(.019+.115*depth));
+   let glint=shimmer*clamp((crest-.22)*1.2)*(.25+.40*abs(swing));
+   if(is==='island')glint*=1.25;
+   if(glint>.16)put(x,y,4,glint);
+  }
+  // Solid rocky coast, distinct terraces and strata.
+  if(v>=ridge && ridge<1){
+    const edge=v-ridge;
+    const strata=sin(v*114+u*16+2*sin(u*39))+.5*cos(u*93-v*45);
+    let z=.25+.11*n+.12*clamp((strata+.4)/1.7)+.08*bell(edge/.025);
+    if(is==='polar')z+=.23*bell(edge/.04)+.12*max(0,sin(u*40+v*28));
+    if(is==='harbor')z=.23+.11*n+.20*(abs(fract(v*49)-.5)>.40);
+    if(edge<.012)put(x,y,2,is==='polar'?'+':'#');else put(x,y,2,z);
+  }
+  // Sea foam at the rock edge, no moving pixels in the solid land.
+  if(v>=H&&v<ridge&&ridge-v<.025&&ridge<.96){
+    const z=(1-(ridge-v)/.025)*(.38+.34*sin(u*72+p*3));
+    if(z>.18)put(x,y,1,z);
+  }
+  // Architectural details: tapered masonry, lantern room, gallery, roof.
+  const h=base-towerTop, t=(v-towerTop)/h;
+  const w=.018+.019*clamp(t);
+  if(v>=towerTop+.10&&v<=base&&abs(dx)<w){
+    const edge=abs(dx)/w;
+    const stone=.62+.14*(-dx/w)+.09*n-.13*(abs(fract((v-towerTop)*47)-.5)>.40);
+    let z=stone;
+    if(is==='island'||is==='storm'){
+      if((v>towerTop+.15&&v<towerTop+.205)||(v>towerTop+.28&&v<towerTop+.33))z-=.25;
     }
-    function render(frame) {
-      const p=frame*TAU/frameCount, lines=[];
-      for(let y=0;y<rows;y++) {
-        let line='';
-        for(let x=0;x<cols;x++) {
-          const value=sample(x,y,p);
-          line+=typeof value==='string'?value:glyphs[max(0,min(glyphs.length-1,floor(value*glyphs.length)))];
-        }
-        lines.push(line);
-      }
-      return lines.join('\n');
-    }
-    // Cache frames once; playback only updates a single text node.
-    const frames=Array.from({length:frameCount},(_,i)=>render(i));
-    let index=0;
-    scene.textContent=frames[0];
-    let timer=null;
-    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-    function syncPlayback() {
-      if(timer!==null) { clearInterval(timer); timer=null; }
-      if(!document.hidden && !motion.matches) timer=setInterval(()=>{
-        index=(index+1)%frameCount;
-        scene.textContent=frames[index];
-      },delay);
-    }
-    document.addEventListener('visibilitychange',syncPlayback);
-    if(motion.addEventListener) motion.addEventListener('change',syncPlayback);
-    syncPlayback();
-  </script>
-</body>
-</html>
+    if(edge>.88)z=.50;
+    put(x,y,3,z);
+    if(abs(dx)<.008&&v>base-.070&&v<base-.014)put(x,y,2,'|');
+    if(abs(dx+.003)<.006&&abs(v-(towerTop+.22))<.015)put(x,y,4,':');
+    if(abs(dx-.005)<.006&&abs(v-(towerTop+.34))<.013&&v<base-.08)put(x,y,2,'|');
+  }
+  if(v>=towerTop+.080&&v<towerTop+.108&&abs(dx)<.048){
+    put(x,y,3,abs(fract(dx*139)-.5)>.2?'=':'-');
+  }
+  if(v>=towerTop+.015&&v<towerTop+.081&&abs(dx)<.033){
+    if(abs(dx)>.026||abs(dx)<.004||v<towerTop+.026)put(x,y,3,'|');
+    else put(x,y,4,.68+.30*abs(swing));
+  }
+  if(v>=towerTop-.039&&v<towerTop+.018&&abs(dx)<.042*clamp((v-towerTop+.039)/.057))put(x,y,3,v>towerTop+.005?'=':'#');
+  if(abs(dx)<.006&&v>=towerTop-.064&&v<towerTop-.035)put(x,y,3,'|');
+  if(v>=base-.009&&v<base+.015&&abs(dx)<.052)put(x,y,2,'=');
+  // Small keeper's house, or harbor pier.
+  const hx=tx+(is==='storm'?.105:-.09), hy=base-.045, dd=abs(u-hx);
+  if(is!=='harbor'&&is!=='island'&&dd<.047){
+    if(v>=hy-.045&&v<hy&&dd<.049*clamp((v-hy+.045)/.045))put(x,y,3,'#');
+    if(v>=hy&&v<base+.008){put(x,y,3,.44+.13*n);if(dd<.012&&abs(v-hy-.020)<.014)put(x,y,4,'+');}
+  }
+  if(is==='harbor'){
+    if(u>.33&&u<.70&&abs(v-.79)<.012)put(x,y,2,'=');
+    if(u>.35&&u<.70&&v>.78&&v<.86&&abs(fract(u*24)-.5)<.09)put(x,y,2,'|');
+    if(u>.38&&u<.68&&abs(v-.73)<.015&&abs(fract(u*12)-.5)<.045)put(x,y,4,'+');
+    // Silhouette of a small sailboat drifting in the distance.
+    const bx=.18+.025*sin(p),by=.69+.007*cos(p*2),bd=u-bx;
+    if(abs(bd)<.035&&abs(v-by)<.012)put(x,y,2,'=');
+    if(abs(bd)<.004&&v<by&&v>by-.073)put(x,y,3,'|');
+    if(bd<0&&bd>-.022&&v<by-.01&&v>by-.064&&-bd<(v-by+.064)*.42)put(x,y,0,'/');
+  }
+  // Light rain / snow pass in the foreground, with periodic motion.
+  if(is==='storm'){
+    const a=fract(x/13+y/9+f/frameCount*12+hash(x,3)*.15);
+    if(a<.048&&n>.40&&v<.89)put(x,y,0,a<.022?'/':'.');
+  }
+  if(is==='polar'){
+    const a=fract(y/rows+f/frameCount*2+hash(x,9));
+    if(a<.024&&x%3===0&&v<.94)put(x,y,0,'.');
+  }
+ }
+ return grid.map(g=>g.map(r=>r.join('')).join('\n'));
+}
+for(let f=0;f<frameCount;f++)frames.push(render(f));
+let i=0,timer=null;
+function show(){for(let j=0;j<layers.length;j++)layers[j].textContent=frames[i][j];}
+show();
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+function sync(){if(timer!==null){clearInterval(timer);timer=null;}if(!document.hidden&&!motion.matches)timer=setInterval(()=>{i=(i+1)%frameCount;show();},delay);}
+document.addEventListener('visibilitychange',sync);
+if(motion.addEventListener)motion.addEventListener('change',sync);
+sync();
+
+</script>
+</body></html>
