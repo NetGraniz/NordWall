@@ -211,13 +211,16 @@ internal sealed class WallpaperController : IDisposable
     private void ScheduleRecoveryRetry(Exception ex)
     {
         RequestRecovery();
+        int previousFailures = _recoveryFailures;
         _recoveryFailures = Math.Min(_recoveryFailures + 1, 5);
         int delay = Math.Min(MaximumRecoveryDelayMs,
             PollIntervalMs * (1 << (_recoveryFailures - 1)));
         _nextRecoveryAttempt = Environment.TickCount64 + delay;
         System.Diagnostics.Debug.WriteLine("Desktop recovery: " + ex);
-        // Expected shell initialization failures should not produce a balloon
-        // notification on every attempt. Continue retrying at the capped delay.
+        // Don't flood the tray while Explorer starts. A persistent failure is
+        // reported once, but retries continue in case the shell becomes ready.
+        if (previousFailures < 5 && _recoveryFailures == 5)
+            _reportError("Unable to restore desktop wallpapers: " + ex.Message);
     }
 
     private async Task ConfigureWindowsAsync(bool recovering = false)
@@ -296,7 +299,7 @@ internal sealed class WallpaperController : IDisposable
         }
         catch (Exception ex)
         {
-            bool lostAttachment = prepared.Values.Any(form => !form.HasDesktopAttachment) ||
+            bool lostAttachment = prepared.Values.Any(form => form.HasLostDesktopAttachment) ||
                 _viewSnapshot.Any(entry => !entry.Value.IsRendererAlive);
             foreach (WallpaperForm form in prepared.Values)
                 DisposeView(form);
@@ -378,7 +381,7 @@ internal sealed class WallpaperController : IDisposable
         {
             view.Dispose();
         }
-        catch (Exception ex) when (stale &&
+        catch (Exception ex) when ((stale || !view.HasDesktopAttachment) &&
             (ex is InvalidOperationException or System.Runtime.InteropServices.COMException))
         {
             System.Diagnostics.Debug.WriteLine(ex);

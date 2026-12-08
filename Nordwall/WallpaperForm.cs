@@ -70,6 +70,9 @@ internal sealed class WallpaperForm : Form
         !_disposing && !IsDisposed && IsHandleCreated && Handle == _attachedWindow &&
         DesktopLayer.IsAttachmentAlive(_attachedWindow, _desktopParent);
 
+    public bool HasLostDesktopAttachment =>
+        _attachedWindow != IntPtr.Zero && !HasDesktopAttachment;
+
     public bool IsRendererAlive =>
         HasDesktopAttachment && !_browser.IsDisposed && _browser.IsHandleCreated && _core is not null;
 
