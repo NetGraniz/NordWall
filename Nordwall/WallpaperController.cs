@@ -10,6 +10,8 @@ namespace Nordwall;
 internal sealed class WallpaperController : IDisposable
 {
     private const string SpanKey = "__span__";
+    private const int PollIntervalMs = 1600;
+    private const int MaximumRecoveryDelayMs = 15000;
 
     private readonly string _wallpapersDirectory;
     private readonly string _assetsDirectory;
@@ -27,6 +29,13 @@ internal sealed class WallpaperController : IDisposable
     private bool _running;
     private bool _disposed;
     private bool _manualPause;
+    private ShellRestartWatcher? _shellWatcher;
+    private DesktopLayer.ShellIdentity _configuredShell;
+    private int _shellRevision;
+    private int _configuredShellRevision;
+    private bool _recoveryPending;
+    private int _recoveryFailures;
+    private long _nextRecoveryAttempt;
 
     public bool IsReady => _running && !_disposed;
     public bool IsManuallyPaused => _manualPause;
@@ -38,7 +47,7 @@ internal sealed class WallpaperController : IDisposable
         _assetsDirectory = assetsDirectory;
         _settings = settings;
         _reportError = reportError;
-        _pollTimer = new System.Windows.Forms.Timer { Interval = 1600 };
+        _pollTimer = new System.Windows.Forms.Timer { Interval = PollIntervalMs };
         _pollTimer.Tick += PollTimerTick;
     }
 
@@ -55,6 +64,19 @@ internal sealed class WallpaperController : IDisposable
                 "Nordwall", "WebView2");
             Directory.CreateDirectory(profile);
             _environment = await CoreWebView2Environment.CreateAsync(userDataFolder: profile);
+            if (_disposed)
+                return;
+            // The watcher only marks a revision. The existing timer performs
+            // recovery under the same gate as settings and playback operations.
+            try
+            {
+                _shellWatcher = new ShellRestartWatcher(() => _shellRevision++);
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                // Polling the shell identity and window handles is the fallback.
+                System.Diagnostics.Debug.WriteLine(ex);
+            }
             await ConfigureWindowsAsync();
             if (_disposed)
                 return;
@@ -76,7 +98,12 @@ internal sealed class WallpaperController : IDisposable
                 return;
             _settings.Save(newSettings);
             if (_running)
-                await ConfigureWindowsAsync();
+            {
+                if (NeedsRecovery(DesktopLayer.GetShellIdentity()))
+                    await RecoverDesktopAsync();
+                else
+                    await ConfigureWindowsAsync();
+            }
         }
         finally
         {
@@ -92,7 +119,10 @@ internal sealed class WallpaperController : IDisposable
             if (_disposed)
                 return;
             _manualPause = !_manualPause;
-            await RefreshPauseAsync(Screen.AllScreens);
+            if (NeedsRecovery(DesktopLayer.GetShellIdentity()))
+                await RecoverDesktopAsync();
+            else
+                await RefreshPauseAsync(Screen.AllScreens);
         }
         finally
         {
@@ -115,14 +145,19 @@ internal sealed class WallpaperController : IDisposable
                 return;
 
             Screen[] screens = Screen.AllScreens;
-            if (CalculateSignature(screens) != _displaySignature)
+            if (NeedsRecovery(DesktopLayer.GetShellIdentity()))
+                await RecoverDesktopAsync();
+            else if (CalculateSignature(screens) != _displaySignature)
                 await ConfigureWindowsAsync();
             else
                 await RefreshPauseAsync(screens);
         }
         catch (Exception ex)
         {
-            _reportError("Display monitoring: " + ex.Message);
+            if (!_disposed && NeedsRecovery(DesktopLayer.GetShellIdentity()))
+                RequestRecovery();
+            else if (!_disposed)
+                _reportError("Display monitoring: " + ex.Message);
         }
         finally
         {
@@ -132,10 +167,71 @@ internal sealed class WallpaperController : IDisposable
         }
     }
 
-    private async Task ConfigureWindowsAsync()
+    private bool NeedsRecovery(DesktopLayer.ShellIdentity shell)
+    {
+        if (_recoveryPending || !shell.IsAvailable || shell != _configuredShell ||
+            _shellRevision != _configuredShellRevision)
+            return true;
+
+        foreach (var entry in _viewSnapshot)
+        {
+            if (!entry.Value.IsRendererAlive)
+                return true;
+        }
+        return false;
+    }
+
+    private void RequestRecovery()
+    {
+        if (_recoveryPending)
+            return;
+        _recoveryPending = true;
+        _recoveryFailures = 0;
+        _nextRecoveryAttempt = 0;
+    }
+
+    private async Task RecoverDesktopAsync()
+    {
+        RequestRecovery();
+        if (_disposed || Environment.TickCount64 < _nextRecoveryAttempt)
+            return;
+
+        // Release invalid renderers before allocating new ones. While Explorer
+        // is absent, wait for the next existing timer tick rather than spin.
+        ReleaseViews();
+        if (!DesktopLayer.GetShellIdentity().IsAvailable)
+        {
+            _nextRecoveryAttempt = Environment.TickCount64 + PollIntervalMs;
+            return;
+        }
+
+        await ConfigureWindowsAsync(recovering: true);
+    }
+
+    private void ScheduleRecoveryRetry(Exception ex)
+    {
+        RequestRecovery();
+        _recoveryFailures = Math.Min(_recoveryFailures + 1, 5);
+        int delay = Math.Min(MaximumRecoveryDelayMs,
+            PollIntervalMs * (1 << (_recoveryFailures - 1)));
+        _nextRecoveryAttempt = Environment.TickCount64 + delay;
+        System.Diagnostics.Debug.WriteLine("Desktop recovery: " + ex);
+        // Expected shell initialization failures should not produce a balloon
+        // notification on every attempt. Continue retrying at the capped delay.
+    }
+
+    private async Task ConfigureWindowsAsync(bool recovering = false)
     {
         if (_disposed)
             return;
+
+        DesktopLayer.ShellIdentity shell = DesktopLayer.GetShellIdentity();
+        int shellRevision = _shellRevision;
+        if (!shell.IsAvailable)
+        {
+            RequestRecovery();
+            return;
+        }
 
         var prepared = new Dictionary<string, WallpaperForm>(StringComparer.OrdinalIgnoreCase);
         try
@@ -171,34 +267,49 @@ internal sealed class WallpaperController : IDisposable
                 await view.InitializeBrowserAsync(_environment);
                 if (_disposed)
                     throw new ObjectDisposedException(nameof(WallpaperController));
+                if (!view.IsRendererAlive || shell != DesktopLayer.GetShellIdentity() ||
+                    shellRevision != _shellRevision)
+                    throw new InvalidOperationException("Desktop shell changed during wallpaper initialization.");
 
                 view.Display(wallpaper);
             }
 
-            foreach (WallpaperForm old in _views.Values)
-            {
-                old.Close();
-                old.Dispose();
-            }
-            _views.Clear();
+            ReleaseViews();
             foreach ((string key, WallpaperForm view) in prepared)
                 _views[key] = view;
             _viewSnapshot = _views.ToArray();
             prepared.Clear();
 
-            _displaySignature = CalculateSignature(screens);
             await RefreshPauseAsync(screens);
+            if (_disposed)
+                return;
+            if (shell != DesktopLayer.GetShellIdentity() || shellRevision != _shellRevision ||
+                _viewSnapshot.Any(entry => !entry.Value.IsRendererAlive))
+                throw new InvalidOperationException("Desktop shell changed during wallpaper configuration.");
+
+            _displaySignature = CalculateSignature(screens);
+            _configuredShell = shell;
+            _configuredShellRevision = shellRevision;
+            _recoveryPending = false;
+            _recoveryFailures = 0;
+            _nextRecoveryAttempt = 0;
         }
         catch (Exception ex)
         {
+            bool lostAttachment = prepared.Values.Any(form => !form.HasDesktopAttachment) ||
+                _viewSnapshot.Any(entry => !entry.Value.IsRendererAlive);
             foreach (WallpaperForm form in prepared.Values)
-            {
-                form.Close();
-                form.Dispose();
-            }
+                DisposeView(form);
 
             if (_disposed)
                 return;
+            if (recovering || shell != DesktopLayer.GetShellIdentity() ||
+                shellRevision != _shellRevision || (_running && lostAttachment))
+            {
+                ScheduleRecoveryRetry(ex);
+                return;
+            }
+
             if (!_running)
                 throw;
 
@@ -258,6 +369,31 @@ internal sealed class WallpaperController : IDisposable
             .Select(s => $"{s.DeviceName}:{s.Bounds.X},{s.Bounds.Y}," +
                          $"{s.Bounds.Width},{s.Bounds.Height}:{s.Primary}"));
 
+    private static void DisposeView(WallpaperForm view)
+    {
+        // Explorer can destroy the native child before WinForms receives its
+        // teardown notifications. Dispose the managed control even in that case.
+        bool stale = !view.HasDesktopAttachment;
+        try
+        {
+            view.Dispose();
+        }
+        catch (Exception ex) when (stale &&
+            (ex is InvalidOperationException or System.Runtime.InteropServices.COMException))
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+        }
+    }
+
+    private void ReleaseViews()
+    {
+        var old = _viewSnapshot;
+        _views.Clear();
+        _viewSnapshot = [];
+        foreach (var entry in old)
+            DisposeView(entry.Value);
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -265,12 +401,7 @@ internal sealed class WallpaperController : IDisposable
         _disposed = true;
         _pollTimer.Stop();
         _pollTimer.Dispose();
-        foreach (WallpaperForm view in _views.Values)
-        {
-            view.Close();
-            view.Dispose();
-        }
-        _views.Clear();
-        _viewSnapshot = [];
+        _shellWatcher?.Dispose();
+        ReleaseViews();
     }
 }
