@@ -15,6 +15,8 @@ internal sealed class WallpaperForm : Form
     private readonly Action<string> _reportError;
     private readonly CancellationTokenSource _lifetime = new();
     private CoreWebView2? _core;
+    private IntPtr _attachedWindow;
+    private IntPtr _desktopParent;
     private string? _currentWallpaperName;
     private bool _paused;
     private bool _disposing;
@@ -55,14 +57,30 @@ internal sealed class WallpaperForm : Form
     public bool AttachToDesktop(out string failureReason)
     {
         // Accessing Handle creates the native window before it becomes visible.
-        return DesktopLayer.TryAttach(Handle, _displayBounds, out failureReason);
+        IntPtr window = Handle;
+        if (!DesktopLayer.TryAttach(window, _displayBounds, out _desktopParent, out failureReason))
+            return false;
+        _attachedWindow = window;
+        return true;
     }
+
+    // Never access Handle until IsHandleCreated is true: doing so could recreate
+    // a window that Explorer has just destroyed.
+    public bool HasDesktopAttachment =>
+        !_disposing && !IsDisposed && IsHandleCreated && Handle == _attachedWindow &&
+        DesktopLayer.IsAttachmentAlive(_attachedWindow, _desktopParent);
+
+    public bool HasLostDesktopAttachment =>
+        _attachedWindow != IntPtr.Zero && !HasDesktopAttachment;
+
+    public bool IsRendererAlive =>
+        HasDesktopAttachment && !_browser.IsDisposed && _browser.IsHandleCreated && _core is not null;
 
     public async Task InitializeBrowserAsync(CoreWebView2Environment environment)
     {
         await _browser.EnsureCoreWebView2Async(environment);
 
-        if (_disposing || IsDisposed || _browser.IsDisposed)
+        if (!HasDesktopAttachment || _browser.IsDisposed)
             throw new ObjectDisposedException(nameof(WallpaperForm));
 
         CoreWebView2 core = _browser.CoreWebView2
@@ -179,7 +197,7 @@ internal sealed class WallpaperForm : Form
 
     private CoreWebView2? TryGetCore()
     {
-        if (_disposing || IsDisposed || _browser.IsDisposed || !_browser.IsHandleCreated)
+        if (!IsRendererAlive)
             return null;
         return _core;
     }
@@ -197,16 +215,23 @@ internal sealed class WallpaperForm : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && !_disposing)
+        bool firstDisposal = disposing && !_disposing;
+        if (firstDisposal)
         {
             _disposing = true;
             _pauseRevision++;
             _core = null;
             _lifetime.Cancel();
         }
-        base.Dispose(disposing);
-        if (disposing)
-            _lifetime.Dispose();
+        try
+        {
+            base.Dispose(disposing);
+        }
+        finally
+        {
+            if (firstDisposal)
+                _lifetime.Dispose();
+        }
     }
 
 }

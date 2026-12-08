@@ -23,8 +23,27 @@ internal static class DesktopLayer
 
     private readonly record struct DesktopHost(IntPtr Parent, IntPtr Behind, bool RequiresLayered);
 
-    public static bool TryAttach(IntPtr windowHandle, Rectangle screenBounds, out string failureReason)
+    internal readonly record struct ShellIdentity(IntPtr Window, uint ProcessId)
     {
+        public bool IsAvailable => Window != IntPtr.Zero && ProcessId != 0;
+    }
+
+    public static ShellIdentity GetShellIdentity()
+    {
+        IntPtr window = FindWindow("Progman", null);
+        if (window == IntPtr.Zero || GetWindowThreadProcessId(window, out uint processId) == 0)
+            return default;
+        return new ShellIdentity(window, processId);
+    }
+
+    public static bool IsAttachmentAlive(IntPtr window, IntPtr parent) =>
+        window != IntPtr.Zero && parent != IntPtr.Zero &&
+        IsWindow(window) && IsWindow(parent) && GetParent(window) == parent;
+
+    public static bool TryAttach(IntPtr windowHandle, Rectangle screenBounds,
+        out IntPtr attachedParent, out string failureReason)
+    {
+        attachedParent = IntPtr.Zero;
         DesktopHost? host = FindDesktopHost(out failureReason);
         if (host is null)
             return false;
@@ -68,6 +87,7 @@ internal static class DesktopLayer
             return false;
         }
 
+        attachedParent = host.Value.Parent;
         failureReason = string.Empty;
         return true;
     }
@@ -215,6 +235,13 @@ internal static class DesktopLayer
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetParent(IntPtr child);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int MapWindowPoints(IntPtr from, IntPtr to,
